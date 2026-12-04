@@ -1,5 +1,6 @@
 export function apiUrl(path) {
-  const root = localStorage.getItem("meteo-api") || "";
+  const vpnMode = new URLSearchParams(location.search).get("mode") === "vpn";
+  const root = vpnMode ? "http://127.0.0.1:9000" : (localStorage.getItem("meteo-api") || "");
   if (!root) throw new Error("Backend not configured. Set an approved HTTPS API address in Connection settings.");
   return root.replace(/\/$/, "") + path;
 }
@@ -11,6 +12,7 @@ const apiRequest = async (path, options = {}) => {
         ? {}
         : { "Content-Type": "application/json" }),
       ...(options.headers || {}),
+      ...(new URLSearchParams(location.search).get("mode") === "vpn" ? {"X-Meteo-Local-Bridge":"1"} : {}),
     },
   });
 
