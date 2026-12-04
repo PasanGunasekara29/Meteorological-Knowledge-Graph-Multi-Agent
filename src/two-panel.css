@@ -1,0 +1,7 @@
+/* Two-pane research interface: map intentionally omitted. */
+.two-panel-workspace{display:flex;width:100vw;height:100dvh;overflow:hidden;background:#071421;align-items:stretch}
+.two-panel-workspace>.graph-pane{flex:0 0 var(--graph-column-width)!important;width:var(--graph-column-width)!important;min-width:0!important;max-width:none!important;height:100%!important;overflow:hidden}
+.two-panel-workspace>.chat-pane{flex:1 1 0!important;width:auto!important;min-width:0!important;max-width:none!important;height:100%!important;position:relative!important;display:flex!important;flex-direction:column!important;overflow:hidden!important}
+.two-panel-splitter{flex:0 0 8px;background:#142a3c;cursor:col-resize;touch-action:none;border-inline:1px solid #36536b}
+.two-panel-splitter:hover{background:#1687ff}
+@media(max-width:700px){html,body,#root{overflow:auto}.two-panel-workspace{height:auto;min-height:100dvh;flex-direction:column}.two-panel-workspace>.graph-pane,.two-panel-workspace>.chat-pane{width:100%!important;flex:none!important;height:80dvh!important}.two-panel-splitter{display:none}}
