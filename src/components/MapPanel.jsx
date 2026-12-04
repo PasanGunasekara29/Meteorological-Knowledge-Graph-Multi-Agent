@@ -3919,13 +3919,13 @@ function MapPanel({
 
 
 
-          width: "250px",
+          width: "330px",
 
 
 
           background:
 
-            "rgba(255,255,255,0.97)",
+            "rgba(7,42,61,0.96)",
 
 
 
@@ -3951,7 +3951,7 @@ function MapPanel({
 
 
 
-          fontSize: "11px",
+          fontSize: "14px",
 
 
 
@@ -3985,7 +3985,7 @@ function MapPanel({
 
             background:
 
-              "#263238",
+              "linear-gradient(110deg,#103b58,#0093b5)",
 
 
 
@@ -4628,13 +4628,13 @@ function MapPanel({
 
 
 
-          width: "225px",
+          width: "280px",
 
 
 
           background:
 
-            "rgba(255,255,255,0.97)",
+            "rgba(7,42,61,0.96)",
 
 
 
@@ -4660,7 +4660,7 @@ function MapPanel({
 
 
 
-          fontSize: "11px",
+          fontSize: "14px",
 
 
 
@@ -5097,7 +5097,7 @@ function MapPanel({
             boxShadow: "0 4px 18px rgba(0,0,0,0.30)",
             color: "#fff",
             fontFamily: "Arial, Helvetica, sans-serif",
-            fontSize: "11px",
+            fontSize: "14px",
             userSelect: "none",
           }}
         >

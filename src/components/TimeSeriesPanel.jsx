@@ -194,7 +194,7 @@ function TimeSeriesPanel({ spatialSelection }) {
     startHeight: 320,
   });
 
-  const [chartHeight, setChartHeight] = useState(320);
+  const [chartHeight, setChartHeight] = useState(Math.max(240,Math.round(window.innerHeight*0.40)));
   const [draggingDivider, setDraggingDivider] = useState(false);
 
   const [mode, setMode] = useState("current_forecast");
