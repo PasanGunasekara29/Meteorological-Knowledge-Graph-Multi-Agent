@@ -35,3 +35,9 @@ If direct health works but the connection test fails, check the GitHub Pages sit
 Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Use **Show chats** if the sidebar is hidden. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
 
 VPN chat sends up to 12 recent user and assistant messages from the selected thread with each request. Recent context lets the agent interpret follow-ups such as “plot that for last month.” Thread history lives in the browser, so it does not synchronize to another browser or survive clearing this site's stored data. Chart and download URLs retain their original expiry even when a conversation is saved.
+
+### Chat layout and answers
+
+Drag the divider on the right edge of the **Chats** sidebar to resize it. With the divider focused, use Left/Right or Home/End. Use **×** to close the sidebar and **Show chats** to reopen it. The browser remembers the layout and conversation history.
+
+Chat answers are prepared for weather readers. The bridge formats public replies and filters known private identifiers before sending text to the browser. Generated weather files are delivered through the existing file controls.
