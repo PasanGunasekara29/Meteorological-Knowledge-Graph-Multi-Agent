@@ -38,6 +38,6 @@ VPN chat sends up to 12 recent user and assistant messages from the selected thr
 
 ### Chat layout and answers
 
-Drag the divider on the right edge of the **Chats** sidebar to resize it. With the divider focused, use Left/Right or Home/End. Use **×** to close the sidebar and **Show chats** to reopen it. The browser remembers the layout and conversation history.
+Drag the divider on the right edge of the **Chats** sidebar to resize it. With the divider focused, use Left/Right or Home/End. Use **×** to close the sidebar and **Show chats** to reopen it. The browser remembers the layout and conversation history. To erase a conversation from this browser, select it, choose **Delete selected chat**, and confirm. The app opens the most recently updated remaining chat or creates an empty chat if the list is empty.
 
 Chat answers are prepared for weather readers. The bridge formats public replies and filters known private identifiers before sending text to the browser. Generated weather files are delivered through the existing file controls.
