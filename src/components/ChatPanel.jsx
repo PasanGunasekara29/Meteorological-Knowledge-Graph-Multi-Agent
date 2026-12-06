@@ -9,7 +9,7 @@ function storageKey() {
 }
 
 function newThread() {
-  return {id: crypto.randomUUID(), title: "New chat", messages: []};
+  return {id: crypto.randomUUID(), title: "New chat", messages: [], updatedAt: Date.now()};
 }
 
 function loadThreads(key) {
@@ -55,12 +55,15 @@ export default function ChatPanel({onSettings, onPlot}) {
   const [input, setInput] = useState("");
   const [files, setFiles] = useState([]);
   const [storageError, setStorageError] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [pending, setPending] = useState({});
   const picker = useRef(null);
   const busyThreads = useRef(new Set());
 
   const selected = chat.threads.find(thread => thread.id === chat.active);
   const busy = Boolean(pending[chat.active]);
+  // Sort a copy so older saved conversations keep their original IDs and messages.
+  const recentThreads = [...chat.threads].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
 
   useEffect(() => {
     // Save displayed history after each change. The recent model context
@@ -97,10 +100,12 @@ export default function ChatPanel({onSettings, onPlot}) {
   function appendMessage(threadId, entry) {
     // Always update the ID captured at send time. A late response must
     // go back to its original chat even if the user switches threads.
+    const updatedAt = Date.now();
     setChat(current => ({
       ...current,
       threads: current.threads.map(thread => thread.id === threadId ? {
         ...thread,
+        updatedAt,
         title: thread.messages.length === 0 && entry.role === "user"
           ? entry.text.replace(/\s+/g, " ").slice(0, 64)
           : thread.title,
@@ -158,46 +163,65 @@ export default function ChatPanel({onSettings, onPlot}) {
       <div className="chat-header-copy"><h2>Weather Assistant</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
-        <button type="button" onClick={startThread}>New chat</button>
+        <button type="button" className="chat-history-toggle" aria-expanded={sidebarOpen}
+          aria-controls="weather-chat-history" onClick={() => setSidebarOpen(open => !open)}>
+          {sidebarOpen ? "Hide chats" : "Show chats"}
+        </button>
+        {!sidebarOpen && <button type="button" className="chat-history-toggle" onClick={startThread}>New chat</button>}
       </div>
     </header>
     <div className="chat-weather-background"/>
     <div className="chat-weather-overlay"/>
-    <div style={{position:"relative",zIndex:2,padding:"8px 16px",flexShrink:0}}>
-      <label>Chat threads{" "}
-        <select value={chat.active} onChange={event => selectThread(event.target.value)}>
-          {chat.threads.map(thread => <option key={thread.id} value={thread.id}>{thread.title}</option>)}
-        </select>
-      </label>
-      {storageError && <span role="status"> This browser could not save chat history.</span>}
+    {/* The sidebar reuses the saved thread state; switching threads never clears history. */}
+    <div className="chat-thread-layout">
+      <aside id="weather-chat-history" className="chat-history-sidebar" aria-label="Chat history" hidden={!sidebarOpen}>
+        <div className="chat-history-heading">
+          <h3>Chats</h3>
+          <button type="button" className="chat-history-new" onClick={startThread}>New chat</button>
+        </div>
+        <ul className="chat-history-list">
+          {recentThreads.map(thread => (
+            <li key={thread.id}>
+              <button type="button" aria-current={thread.id === chat.active ? "true" : undefined}
+                title={thread.title} onClick={() => selectThread(thread.id)}>
+                {thread.title}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {storageError && <p role="status">This browser could not save chat history.</p>}
+      </aside>
+      <div className="chat-thread-conversation">
+        {!sidebarOpen && storageError && <p role="status">This browser could not save chat history.</p>}
+        <div className="chat-messages">
+          {!selected.messages.length && <p>Ask about weather, satellite imagery, or radar.</p>}
+          {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
+            <div className="message-label">{message.role === "user" ? "You" : "Weather Assistant"}</div>
+            <div className="message-content">{message.text}</div>
+            {message.artifacts?.length > 0 && <ul aria-label="Files from this request">
+              {message.artifacts.map(artifact => <li key={artifact.url}>
+                {(artifact.kind === "html" || artifact.kind === "png") && onPlot &&
+                  <button type="button" onClick={() => onPlot(artifact)}>Show in graph</button>}{" "}
+                <a href={artifact.url} target="_blank" rel="noopener noreferrer">{artifact.name}</a>
+              </li>)}
+            </ul>}
+          </div>)}
+          {busy && <p>Waiting for research backend…</p>}
+        </div>
+        {files.length > 0 && <div className="web-files">
+          {files.map(file => file.name).join(", ")}{" "}
+          <button type="button" onClick={() => {setFiles([]); if (picker.current) picker.current.value = "";}}>Remove</button>
+        </div>}
+        <form className="chat-form" onSubmit={send}>
+          <input type="file" ref={picker} multiple accept="image/*,application/pdf" hidden
+            onChange={event => setFiles(Array.from(event.target.files))}/>
+          <button className="chat-attach-button" type="button" onClick={() => picker.current.click()} title="Attach files"><span>+</span></button>
+          <textarea value={input} onChange={event => setInput(event.target.value)}
+            placeholder="Ask a question in this thread…" rows="4"/>
+          <button className="chat-send-button" disabled={busy || (!input.trim() && !files.length)}
+            title="Send message"><span>↑</span></button>
+        </form>
+      </div>
     </div>
-    <div className="chat-messages">
-      {!selected.messages.length && <p>Ask about weather, satellite imagery, or radar.</p>}
-      {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
-        <div className="message-label">{message.role === "user" ? "You" : "Weather Assistant"}</div>
-        <div className="message-content">{message.text}</div>
-        {message.artifacts?.length > 0 && <ul aria-label="Files from this request">
-          {message.artifacts.map(artifact => <li key={artifact.url}>
-            {(artifact.kind === "html" || artifact.kind === "png") && onPlot &&
-              <button type="button" onClick={() => onPlot(artifact)}>Show in graph</button>}{" "}
-            <a href={artifact.url} target="_blank" rel="noopener noreferrer">{artifact.name}</a>
-          </li>)}
-        </ul>}
-      </div>)}
-      {busy && <p>Waiting for research backend…</p>}
-    </div>
-    {files.length > 0 && <div className="web-files">
-      {files.map(file => file.name).join(", ")}{" "}
-      <button type="button" onClick={() => {setFiles([]); if (picker.current) picker.current.value = "";}}>Remove</button>
-    </div>}
-    <form className="chat-form" onSubmit={send}>
-      <input type="file" ref={picker} multiple accept="image/*,application/pdf" hidden
-        onChange={event => setFiles(Array.from(event.target.files))}/>
-      <button className="chat-attach-button" type="button" onClick={() => picker.current.click()} title="Attach files"><span>+</span></button>
-      <textarea value={input} onChange={event => setInput(event.target.value)}
-        placeholder="Ask a question in this thread…" rows="4"/>
-      <button className="chat-send-button" disabled={busy || (!input.trim() && !files.length)}
-        title="Send message"><span>↑</span></button>
-    </form>
   </>;
 }
