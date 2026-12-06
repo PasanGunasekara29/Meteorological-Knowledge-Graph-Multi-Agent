@@ -8,7 +8,15 @@
 - **Data agent** looks up locations and weather observations, finds satellite and radar records, and exports or downloads available files.
 - **Visualization agent** creates time-series charts and location plots, previews supported satellite and radar images, and generates location-specific Copernicus ERA Explorer links.
 
+- **Validation agent** reviews chat answers and their proposed figures or downloads against the available evidence before release. It checks location, units, timestamps, product type, uncertainty, privacy, and unsupported hazard or official-warning claims.
+
 LangGraph coordinates the agents. The Model Context Protocol (MCP) provides their tools for data access and visualization.
+
+## Weather outcome validation
+
+The validator can approve an answer, request one revision and recheck it, or withhold an unsupported answer. It reviews bounded tool evidence and artifact metadata. It cannot independently verify the underlying measurements, radar pixels, or provider accuracy. Direct historical panel queries remain separate from chat validation.
+
+The checks for hazard communication are informed by the [WMO guidelines on multi-hazard impact-based forecast and warning services](https://etrp.wmo.int/pluginfile.php/16270/mod_resource/content/0/wmo_1150_en.pdf). This is a review step for assistant outputs, not an official warning service.
 
 ## Run Mete∞pera Lite in VPN mode
 
