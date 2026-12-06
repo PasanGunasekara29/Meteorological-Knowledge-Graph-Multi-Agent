@@ -1,8 +1,16 @@
-# Meteorological-Knowledge-Graph-Multi-Agent
+# Mete Opera
 
-A task-oriented multi-agent architecture for meteorological knowledge graph integration and analysis.
+**Mete Opera** is a task-oriented multi-agent framework for integrating, querying, and visualizing meteorological knowledge graphs and weather data. **Mete∞pera Lite** is its browser interface for asking weather questions, viewing charts, and downloading available data files.
 
-## Query the LangGraph agent in VPN mode
+## Framework
+
+- **Orchestrator** routes each request to the data agent, the visualization agent, or both.
+- **Data agent** looks up locations and weather observations, finds satellite and radar records, and exports or downloads available files.
+- **Visualization agent** creates time-series charts and location plots, previews supported satellite and radar images, and generates location-specific Copernicus ERA Explorer links.
+
+LangGraph coordinates the agents. The Model Context Protocol (MCP) provides their tools for data access and visualization.
+
+## Run Mete Opera through Mete∞pera Lite in VPN mode
 
 1. Download [weather_langgraph_github_vpn.ipynb](./weather_langgraph_github_vpn.ipynb) and open it in a Jupyter kernel running on the **same computer as the browser**.
 2. Set the PostgreSQL host, port, and role at the top of the cell. Connect to your university VPN when the database host requires it.
