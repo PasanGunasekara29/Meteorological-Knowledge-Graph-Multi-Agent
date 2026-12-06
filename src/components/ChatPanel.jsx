@@ -128,6 +128,27 @@ function ChatMetricsView({messages}) {
   if (!reports.length) return <p>No usage has been recorded for this chat yet.</p>;
   const roles = summarizeUsage(reports);
   const number = value => Number(value || 0).toLocaleString();
+  const reported = roles.reduce((sum, [, row]) => sum + row.token_reports, 0);
+  const inputTokens = roles.reduce((sum, [, row]) => sum + row.input_tokens, 0);
+  const outputTokens = roles.reduce((sum, [, row]) => sum + row.output_tokens, 0);
+  const routeLabels = {
+    data: "Data lookup", visualization: "Visualization", both: "Data lookup → visualization",
+    clarify: "Clarifying question", greeting: "Greeting", clarify_weather: "Clarifying question",
+    weather_coverage: "Location coverage", coverage: "Location coverage",
+    latest_temperature: "Latest recorded temperature", workflow: "Routing attempted",
+  };
+  const token = value => value == null ? "—" : number(value);
+  function callsTable(calls) {
+    return <div className="chat-metrics-table"><table>
+      <thead><tr><th>#</th><th>Agent</th><th>Call</th><th>Status</th><th>Start</th><th>Duration</th><th>Input</th><th>Output</th><th>Total</th><th>Cached input</th><th>Reasoning</th></tr></thead>
+      <tbody>{calls.map((call, index) => <tr key={index}>
+        <td>{index + 1}</td><th scope="row">{call.agent}</th><td>{call.kind}</td><td>{call.status}</td>
+        <td>{number(call.start_ms)} ms</td><td>{call.duration_ms == null ? "—" : number(call.duration_ms) + " ms"}</td>
+        <td>{token(call.input_tokens)}</td><td>{token(call.output_tokens)}</td><td>{token(call.total_tokens)}</td>
+        <td>{token(call.cached_input_tokens)}</td><td>{token(call.reasoning_tokens)}</td>
+      </tr>)}</tbody>
+    </table></div>;
+  }
   function table(entries) {
     return <div className="chat-metrics-table"><table>
       <thead><tr><th>Agent</th><th>Model calls</th><th>Tool calls</th><th>Errors</th><th>Input tokens</th><th>Output tokens</th><th>Tokens reported</th><th>Model time</th><th>Tool time</th></tr></thead>
@@ -142,11 +163,15 @@ function ChatMetricsView({messages}) {
   }
   return <>
     <p>{number(reports.length)} recorded requests in this chat</p>
+    <p><strong>Tokens for this chat:</strong> {reported ? number(inputTokens) : "—"} input · {reported ? number(outputTokens) : "—"} output · {reported ? number(inputTokens + outputTokens) : "—"} total</p>
     {roles.length ? table(roles) : <p>Only local replies recorded so far. They use no model tokens.</p>}
-    <p>Token totals reflect provider-reported usage. Parallel calls can overlap in time.</p>
+    <p>Unreported usage is shown as —. Cached and reasoning tokens are included in their respective totals when reported. Parallel calls can overlap in time.</p>
     {reports.map((report, index) => <details key={index}>
       <summary>Request {index + 1} · {report.outcome} · {number(report.elapsed_ms)} ms</summary>
+      <p><strong>Route:</strong> {routeLabels[report.route] || "Not recorded"}</p>
+      {!!report.validation?.length && <p><strong>Review:</strong> {report.validation.map(value => ({approve:"Approved", revise:"Revision requested", insufficient:"Insufficient evidence"}[value] || value)).join(" → ")}</p>}
       {Object.keys(report.agents || {}).length ? table(summarizeUsage([report])) : <p>No agent calls recorded.</p>}
+      {!!report.calls?.length && <><h4>Call timeline</h4>{callsTable(report.calls)}</>}
     </details>)}
   </>;
 }
@@ -330,7 +355,7 @@ export default function ChatPanel({onSettings, onPlot}) {
         role: "assistant", text: answer,
         memoryText: typeof data?.memory_answer === "string" ? data.memory_answer : answer,
         artifacts: bridgeArtifacts(data),
-        metrics: data?.metrics ?? (quickReply ? {agents: {}, outcome: "local reply", elapsed_ms: Math.round(performance.now() - requestStarted)} : undefined),
+        metrics: data?.metrics ?? (quickReply ? {agents: {}, outcome: "local reply", route: quickReply === WELCOME ? "greeting" : "clarify_weather", elapsed_ms: Math.round(performance.now() - requestStarted)} : undefined),
       });
     } catch (error) {
       appendMessage(threadId, {role: "error",
