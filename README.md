@@ -32,6 +32,12 @@ In VPN mode, the Historical graph reads PostgreSQL through the bridge. Select a 
 
 If port 9000 is in use, stop the earlier local proxy before starting the notebook bridge. To stop the notebook bridge, interrupt or shut down the kernel. Public frontend settings remain available for a separately configured approved HTTPS API.
 
+### Knowledge graph and ontology views
+
+Open **LOD View** and choose **Knowledge**, **Ontology**, or **Observations**. The notebook bridge now serves those views from the configured SPARQL query endpoint. The default is `http://127.0.0.1:3030/Meteo_Ontology/query` on the Jupyter host. If the dataset has a different name or host, set `METEO_KG_QUERY_URL` before running the bridge. For an authenticated graph server, configure `METEO_KG_USER` and `METEO_KG_PASSWORD` in the kernel environment.
+
+The panel sends a view name. The local bridge runs a bounded read-only query and returns the graph triples. The current deployed page is compatible with this notebook through its original query format.
+
 ### If chat says “Failed to fetch”
 
 Open [the loopback health check](http://127.0.0.1:9000/api/health) in the same browser you use for GitHub Pages. The notebook bridge returns `{"status":"ok","service":"weather-langgraph"}`. If the page cannot open, the browser cannot reach the local bridge. Make sure the running notebook has printed “VPN bridge ready” and that port 9000 belongs to that bridge.
