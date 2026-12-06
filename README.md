@@ -81,3 +81,13 @@ Chat answers are prepared for weather readers. The bridge formats public replies
 Open **Metrics** beside **Chat** to see this thread’s token totals and per-agent usage. Expand a request for the orchestrator’s route, review outcomes, and the call timeline with input, output, total, cached and reasoning tokens when reported. Requests without provider usage show a dash. Histories and metrics are stored in this browser for the selected chat.
 
 If **LOD View** is empty, check the local bridge health status. Without an explicit `METEO_KG_QUERY_URL`, the bridge tries the local Fuseki dataset catalog and falls back to common dataset names. It tests read-only query endpoints and can render supported classes or knowledge relationships from the default graph when the expected named graph is empty.
+
+### Search records and visualize a selection
+
+Ask for **all records** for a place, a period, or both. For an area, give its administrative name or a bounding box in south, west, north, east order. Bounding boxes match stored points. A full result is delivered as CSV files separated by dataset and source; short chat previews have a row limit. Tables that lack the fields for a requested filter, or exports that fail, are reported separately.
+
+The independent visualization agent can build a time series, monthly sample cycle, or area-point plot using the same selection. These interactive views are inspired by ERA Explorer. Monthly sample averages are labelled with the selected period and are not official climate normals.
+
+Date ranges use an exclusive end. Specify observation time, forecast valid time, forecast run time, or recorded time when it matters. Dates and clock times entered without an offset are interpreted in Sri Lanka time.
+
+Example: “Export all Dewulwewa observations from September 1 through September 30, 2026, and plot air temperature.”
