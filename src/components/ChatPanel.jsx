@@ -56,6 +56,21 @@ function displayMessage(entry) {
     .replace(/\b(?:PostgreSQL|psycopg|FastAPI|Uvicorn)\b/gi, "weather service");
 }
 
+// These short replies need no live data and still work if the weather
+// service is unreachable. Place-specific and follow-up requests use the agent.
+const WELCOME = "Hi, I’m Mete∞pera Lite! I can help you check the weather, explore forecasts, or look back at past conditions. What would you like to know?";
+
+function quickChatReply(message) {
+  const text = message.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!? ]+$/, "");
+  if (/^(?:hi|hello|hey|good morning|good afternoon|good evening)$/.test(text)) {
+    return WELCOME;
+  }
+  if (/^(?:(?:i (?:ne+d|want|would like) to know|tell me(?: about)?|can you (?:tell me(?: about)?|check)|show me) )?(?:the )?(?:weather|weather forecast|forecast|weather information|weather info)$/.test(text)) {
+    return "Of course. Are you looking for current conditions, a forecast, or past weather? If you have a place in mind, tell me its name.";
+  }
+  return null;
+}
+
 function bridgeArtifacts(data) {
   // Only expose files registered by the configured local bridge.
   if (!Array.isArray(data?.artifacts)) return [];
@@ -262,7 +277,8 @@ export default function ChatPanel({onSettings, onPlot}) {
     });
 
     try {
-      const data = await sendChatMessage({message, files: attachments, threadId, history});
+      const quickReply = attachments.length ? null : quickChatReply(message);
+      const data = quickReply ?? await sendChatMessage({message, files: attachments, threadId, history});
       const answer = typeof data === "string"
         ? data : data.answer || data.response || data.message || JSON.stringify(data);
       appendMessage(threadId, {
@@ -271,7 +287,9 @@ export default function ChatPanel({onSettings, onPlot}) {
         artifacts: bridgeArtifacts(data),
       });
     } catch (error) {
-      appendMessage(threadId, {role: "error", text: "Unable to complete request: " + error.message});
+      appendMessage(threadId, {role: "error", text: (/^Cannot reach /.test(error.message) ?
+        "I can’t reach the weather service right now. Check the connection settings and try again." :
+        "I couldn’t complete that request. " + error.message)});
     } finally {
       busyThreads.current.delete(threadId);
       setPending(current => {
@@ -338,7 +356,7 @@ export default function ChatPanel({onSettings, onPlot}) {
       <div className="chat-thread-conversation">
         {!sidebar.open && storageError && <p role="status">This browser could not save chat history.</p>}
         <div className="chat-messages">
-          {!selected.messages.length && <p>Ask about weather, satellite imagery, or radar.</p>}
+          {!selected.messages.length && <p>{WELCOME}</p>}
           {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
             <div className="message-label">{message.role === "user" ? "You" : "Mete∞pera Lite"}</div>
             <div className="message-content">{displayMessage(message)}</div>
