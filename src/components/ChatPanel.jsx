@@ -135,7 +135,7 @@ function ChatMetricsView({messages}) {
     data: "Data lookup", visualization: "Visualization", both: "Data lookup → visualization",
     clarify: "Clarifying question", greeting: "Greeting", clarify_weather: "Clarifying question",
     weather_coverage: "Location coverage", coverage: "Location coverage",
-    latest_temperature: "Latest recorded temperature", all_temperature: "Complete temperature records",
+    latest_temperature: "Latest recorded temperature", all_temperature: "Complete temperature records", records: "Weather records lookup",
     general: "General question", workflow: "Routing attempted",
   };
   const token = value => value == null ? "—" : number(value);
