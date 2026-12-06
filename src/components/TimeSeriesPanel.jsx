@@ -1457,6 +1457,7 @@ function TimeSeriesPanel({ spatialSelection }) {
             scales: {
               x: {
                 ticks: {
+                  font: {size: 13},
                   color: "#7fa9c7",
                   maxTicksLimit: 8,
                   maxRotation: 35,
@@ -1474,6 +1475,7 @@ function TimeSeriesPanel({ spatialSelection }) {
                 suggestedMax: ySuggestedMax,
 
                 ticks: {
+                  font: {size: 13},
                   color: "#8db7d5",
                 },
 

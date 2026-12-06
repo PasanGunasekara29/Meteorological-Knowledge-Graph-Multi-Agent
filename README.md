@@ -75,3 +75,23 @@ VPN chat sends up to 12 recent user and assistant messages from the selected thr
 Drag the blue rail on the edge of the **Chats** sidebar to resize it. Slide the rail all the way left to close it, or drag it right to reopen it. With the rail focused, press Home to close and Right Arrow to reopen. The browser remembers the layout and conversation history. To erase a conversation from this browser, select it, choose **Delete selected chat**, and confirm. The app opens the most recently updated remaining chat or creates an empty chat if the list is empty.
 
 Chat answers are prepared for weather readers. The bridge formats public replies and filters known private identifiers before sending text to the browser. Generated weather files are delivered through the existing file controls.
+
+### Per-chat Metrics
+
+Open **Metrics** beside **Chat** to see this thread’s token totals and per-agent usage. Expand a request for the orchestrator’s route, review outcomes, and the call timeline with input, output, total, cached and reasoning tokens when reported. Requests without provider usage show a dash. Histories and metrics are stored in this browser for the selected chat.
+
+If **LOD View** is empty, check the local bridge health status. Without an explicit `METEO_KG_QUERY_URL`, the bridge tries the local Fuseki dataset catalog and falls back to common dataset names. It tests read-only query endpoints and can render supported classes or knowledge relationships from the default graph when the expected named graph is empty.
+
+### Search records and visualize a selection
+
+Ask for **all records** for a place, a period, or both. For an area, give its administrative name or a bounding box in south, west, north, east order. Bounding boxes match stored points. A full result is delivered as CSV files separated by dataset and source; short chat previews have a row limit. Tables that lack the fields for a requested filter, or exports that fail, are reported separately.
+
+The independent visualization agent can build a time series, monthly sample cycle, or area-point plot using the same selection. These interactive views are inspired by ERA Explorer. Monthly sample averages are labelled with the selected period and are not official climate normals.
+
+Date ranges use an exclusive end. Specify observation time, forecast valid time, forecast run time, or recorded time when it matters. Dates and clock times entered without an offset are interpreted in Sri Lanka time.
+
+Example: “Export all Dewulwewa observations from September 1 through September 30, 2026, and plot air temperature.”
+
+Ordinary general-knowledge questions go to the general answer route and use no weather lookup. Questions about particular places, observations, forecasts, charts or downloads keep their weather-data workflow. An explicit request like “All Dewulwewa temperature records” lists recorded readings and provides the complete CSV for sources that export successfully.
+
+Requests to list or export records use a structured query plan inferred from the active chat. A follow-up such as “all records” can reuse the previously requested place and variable. The assistant lists returned rows and offers full matching CSVs without requiring a date range when none was requested. It requests clarification when a missing detail prevents a meaningful lookup.
