@@ -148,3 +148,31 @@
 .chat-metrics-table th, .chat-metrics-table td { padding: 6px 8px; border-bottom: 1px solid #315d80; text-align: left; white-space: nowrap; }
 .chat-metrics-panel details { margin: 8px 0; }
 .chat-metrics-panel summary { cursor: pointer; }
+
+/* Keep the compact layout, but give conversation and graph controls more readable type. */
+.chat-pane .message-content {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.chat-pane .message-label { font-size: 12px; }
+.chat-pane .chat-header p,
+.graph-pane .graph-header p { font-size: 12px !important; }
+.chat-pane .chat-form textarea { font-size: 15px; }
+.chat-pane .chat-history-heading h3,
+.chat-pane .chat-history-list button,
+.chat-pane .chat-history-new,
+.chat-pane .chat-history-new-header,
+.chat-pane .chat-history-delete,
+.chat-pane .chat-metrics-tabs button { font-size: 13px; }
+.chat-pane .chat-metrics-panel,
+.chat-pane .chat-metrics-table table { font-size: 13px; }
+.graph-pane .graph-summary span { font-size: 11px !important; }
+.graph-pane .graph-summary strong { font-size: 15px !important; }
+.graph-pane .graph-view-switch,
+.graph-pane .weather-mode-tab,
+.graph-pane .time-series-menu .graph-controls button,
+.graph-pane .time-series-menu .graph-controls select,
+.graph-pane .time-series-menu .graph-controls input { font-size: 12px !important; }
+.graph-pane .weather-mode-heading strong { font-size: 13px; }
+.graph-pane .weather-mode-heading span,
+.graph-pane .graph-message { font-size: 11px !important; }
