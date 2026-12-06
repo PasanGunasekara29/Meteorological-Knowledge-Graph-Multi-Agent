@@ -203,8 +203,6 @@ function TimeSeriesPanel({ spatialSelection }) {
     useState("air_temperature");
 
   const [historicalUnit, setHistoricalUnit] = useState(null);
-  const [databaseSource, setDatabaseSource] = useState("auto");
-  const [historicalSource, setHistoricalSource] = useState(null);
 
   const [locations, setLocations] = useState([]);
 
@@ -398,7 +396,6 @@ function TimeSeriesPanel({ spatialSelection }) {
     try {
       const params =
         new URLSearchParams({
-          ...(isVpnMode() ? {source: databaseSource} : {}),
           variable,
           location,
           start: toApiDate(start),
@@ -433,7 +430,6 @@ function TimeSeriesPanel({ spatialSelection }) {
        * The API may contain duplicate rows with the same
        * observed_time. Treat one timestamp as one chart point.
        */
-      setHistoricalSource(Array.isArray(data) ? data.find(row => row?.source)?.source ?? null : null);
       setHistoricalUnit(Array.isArray(data) ? data.find(row => row?.unit)?.unit ?? null : null);
       const grouped = new Map();
 
@@ -489,9 +485,7 @@ function TimeSeriesPanel({ spatialSelection }) {
 
       if (!normalizedRows.length) {
         setError(
-          databaseSource === "auto" && isVpnMode()
-            ? "No historical observations are available for this location, variable, and time range."
-            : "No historical observations were returned for this location, variable, and time range."
+          "No historical observations are available for this location, variable, and time range."
         );
       }
     } catch (err) {
@@ -543,7 +537,6 @@ function TimeSeriesPanel({ spatialSelection }) {
 
             const params =
               new URLSearchParams({
-                ...(isVpnMode() ? {source: databaseSource} : {}),
                 variable,
                 location:
                   locationCode,
@@ -588,8 +581,7 @@ function TimeSeriesPanel({ spatialSelection }) {
       const allRows =
         locationResults.flat();
       const sources = new Set(allRows.map(row=>row.source).filter(Boolean));
-      if (sources.size > 1) throw new Error("Choose one observation source to compare these locations.");
-      setHistoricalSource([...sources][0] || null);
+      if (sources.size > 1) throw new Error("Select a single location to view its observations.");
       const units = new Set(allRows.map(row=>row.unit).filter(Boolean));
       if (units.size > 1) throw new Error("Selected locations use different units.");
       setHistoricalUnit([...units][0] || null);
@@ -774,7 +766,6 @@ function TimeSeriesPanel({ spatialSelection }) {
   }, [
     spatialSelection,
     variable,
-    databaseSource,
   ]);
 
   /*
@@ -872,7 +863,6 @@ function TimeSeriesPanel({ spatialSelection }) {
   }, [
     location,
     variable,
-    databaseSource,
   ]);
 
   /* ============================================================
@@ -1835,7 +1825,7 @@ function TimeSeriesPanel({ spatialSelection }) {
             {panelView === "timeseries"
               ? (
                 selectedLocation
-                  ? `${selectedLocation.location_name} - ${mode === "historical" && historicalSource ? (historicalSource === "buffer" ? "incoming observations" : "processed observations") : "weather observations"}`
+                  ? `${selectedLocation.location_name} - weather observations`
                   : "weather observations"
               )
               : "Linked Open Data"}
@@ -1843,16 +1833,6 @@ function TimeSeriesPanel({ spatialSelection }) {
         </div>
 
         <div className="graph-header-actions">
-          {isVpnMode() && mode === "historical" && (
-            <label>
-              observation source{" "}
-              <select value={databaseSource} onChange={event => setDatabaseSource(event.target.value)}>
-                <option value="auto">Automatic · processed then buffer</option>
-                <option value="weather">Processed observations</option>
-                <option value="buffer">Incoming observations</option>
-              </select>
-            </label>
-          )}
 
           <button
             type="button"
