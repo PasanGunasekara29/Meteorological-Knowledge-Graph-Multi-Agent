@@ -203,7 +203,8 @@ function TimeSeriesPanel({ spatialSelection }) {
     useState("air_temperature");
 
   const [historicalUnit, setHistoricalUnit] = useState(null);
-  const [databaseSource, setDatabaseSource] = useState("weather");
+  const [databaseSource, setDatabaseSource] = useState("auto");
+  const [historicalSource, setHistoricalSource] = useState(null);
 
   const [locations, setLocations] = useState([]);
 
@@ -432,6 +433,7 @@ function TimeSeriesPanel({ spatialSelection }) {
        * The API may contain duplicate rows with the same
        * observed_time. Treat one timestamp as one chart point.
        */
+      setHistoricalSource(Array.isArray(data) ? data.find(row => row?.source)?.source ?? null : null);
       setHistoricalUnit(Array.isArray(data) ? data.find(row => row?.unit)?.unit ?? null : null);
       const grouped = new Map();
 
@@ -487,7 +489,9 @@ function TimeSeriesPanel({ spatialSelection }) {
 
       if (!normalizedRows.length) {
         setError(
-          "No historical observations were returned for this location, variable, and time range."
+          databaseSource === "auto" && isVpnMode()
+            ? "Neither database returned historical observations for this location, variable, and time range."
+            : "No historical observations were returned for this location, variable, and time range."
         );
       }
     } catch (err) {
@@ -583,6 +587,9 @@ function TimeSeriesPanel({ spatialSelection }) {
 
       const allRows =
         locationResults.flat();
+      const sources = new Set(allRows.map(row=>row.source).filter(Boolean));
+      if (sources.size > 1) throw new Error("Choose one PostgreSQL source to compare these locations.");
+      setHistoricalSource([...sources][0] || null);
       const units = new Set(allRows.map(row=>row.unit).filter(Boolean));
       if (units.size > 1) throw new Error("Selected locations use different units.");
       setHistoricalUnit([...units][0] || null);
@@ -1828,7 +1835,7 @@ function TimeSeriesPanel({ spatialSelection }) {
             {panelView === "timeseries"
               ? (
                 selectedLocation
-                  ? `${selectedLocation.location_name} - PostgreSQL observations`
+                  ? `${selectedLocation.location_name} - ${mode === "historical" && historicalSource ? (historicalSource === "buffer" ? "weather_buffer_db" : "weather_db") : "PostgreSQL observations"}`
                   : "PostgreSQL observations"
               )
               : "Linked Open Data"}
@@ -1840,6 +1847,7 @@ function TimeSeriesPanel({ spatialSelection }) {
             <label>
               PostgreSQL source{" "}
               <select value={databaseSource} onChange={event => setDatabaseSource(event.target.value)}>
+                <option value="auto">Automatic · processed then buffer</option>
                 <option value="weather">Processed · weather_db</option>
                 <option value="buffer">Buffer · weather_buffer_db</option>
               </select>
