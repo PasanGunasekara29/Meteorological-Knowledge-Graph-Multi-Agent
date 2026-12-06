@@ -46,6 +46,10 @@ Alternatively, if your deployer has provided an approved HTTPS backend, enter it
 
 If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
 
+### If a weather request returns a reference code
+
+A simple greeting is answered by the local bridge without using the model. If a weather request fails, look for its reference code in the output of the running Jupyter bridge cell. The notebook logs the error locally with known credentials removed. The browser receives only the reference code and a short message.
+
 ### Chat threads and memory
 
 Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Drag the blue rail to the right if the sidebar is closed. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
