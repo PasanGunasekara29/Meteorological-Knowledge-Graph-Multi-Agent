@@ -29,3 +29,9 @@ ssh -N -L 127.0.0.1:9000:127.0.0.1:9000 USER@JUPYTER_HOST
 Alternatively, if your deployer has provided an approved HTTPS backend, enter its base URL in **Connection settings**, select **Test connection**, then **Save connection**. The backend must accept the GitHub Pages origin and provide the health and chat endpoints. The VPN-mode address is stored separately from the public-mode address.
 
 If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
+
+### Chat threads and memory
+
+Select **New chat** to start a separate conversation. Use **Chat threads** to reopen an existing thread. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
+
+VPN chat sends up to 12 recent user and assistant messages from the selected thread with each request. Recent context lets the agent interpret follow-ups such as “plot that for last month.” Thread history lives in the browser, so it does not synchronize to another browser or survive clearing this site's stored data. Chart and download URLs retain their original expiry even when a conversation is saved.
