@@ -32,6 +32,6 @@ If direct health works but the connection test fails, check the GitHub Pages sit
 
 ### Chat threads and memory
 
-Select **New chat** to start a separate conversation. Use **Chat threads** to reopen an existing thread. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
+Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Use **Show chats** if the sidebar is hidden. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
 
 VPN chat sends up to 12 recent user and assistant messages from the selected thread with each request. Recent context lets the agent interpret follow-ups such as “plot that for last month.” Thread history lives in the browser, so it does not synchronize to another browser or survive clearing this site's stored data. Chart and download URLs retain their original expiry even when a conversation is saved.
