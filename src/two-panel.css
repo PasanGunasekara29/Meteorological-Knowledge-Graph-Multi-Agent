@@ -120,3 +120,12 @@
 }
 .chat-history-delete:hover,
 .chat-history-delete:focus-visible { background: #214566; }
+
+/* The infinity glyph replaces the adjacent o's in the Meteoopera wordmark. */
+.meteoopera-infinity {
+  display: inline-block;
+  color: #79c9ff;
+  font-size: 1.27em;
+  line-height: .75;
+  vertical-align: -.03em;
+}

@@ -284,7 +284,7 @@ export default function ChatPanel({onSettings, onPlot}) {
 
   return <>
     <header className="chat-header">
-      <div className="chat-header-copy"><h2>Weather Assistant</h2><p>Weather research and multi-agent analysis</p></div>
+      <div className="chat-header-copy"><h2 aria-label="Meteoopera Lite">Mete<span className="meteoopera-infinity" aria-hidden="true">∞</span>pera Lite</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
         {!sidebar.open && <button type="button" className="chat-history-new-header" onClick={startThread}>New chat</button>}
@@ -340,7 +340,7 @@ export default function ChatPanel({onSettings, onPlot}) {
         <div className="chat-messages">
           {!selected.messages.length && <p>Ask about weather, satellite imagery, or radar.</p>}
           {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
-            <div className="message-label">{message.role === "user" ? "You" : "Weather Assistant"}</div>
+            <div className="message-label">{message.role === "user" ? "You" : "Mete∞pera Lite"}</div>
             <div className="message-content">{displayMessage(message)}</div>
             {message.artifacts?.length > 0 && <ul aria-label="Files from this request">
               {message.artifacts.map(artifact => <li key={artifact.url}>
