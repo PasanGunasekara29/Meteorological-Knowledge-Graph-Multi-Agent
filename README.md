@@ -93,3 +93,5 @@ Date ranges use an exclusive end. Specify observation time, forecast valid time,
 Example: “Export all Dewulwewa observations from September 1 through September 30, 2026, and plot air temperature.”
 
 Ordinary general-knowledge questions go to the general answer route and use no weather lookup. Questions about particular places, observations, forecasts, charts or downloads keep their weather-data workflow. An explicit request like “All Dewulwewa temperature records” lists recorded readings and provides the complete CSV for sources that export successfully.
+
+Requests to list or export records use a structured query plan inferred from the active chat. A follow-up such as “all records” can reuse the previously requested place and variable. The assistant lists returned rows and offers full matching CSVs without requiring a date range when none was requested. It requests clarification when a missing detail prevents a meaningful lookup.
