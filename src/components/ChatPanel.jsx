@@ -108,11 +108,55 @@ function sidebarPreferences(key) {
   }
 }
 
+// Saved replies carry only aggregate usage, with no tool arguments or prompts.
+const METRIC_FIELDS = ["model_calls", "tool_calls", "errors", "input_tokens", "output_tokens", "token_reports", "model_ms", "tool_ms"];
+
+function summarizeUsage(reports) {
+  const roles = new Map();
+  for (const report of reports) {
+    for (const [role, row] of Object.entries(report.agents || {})) {
+      const total = roles.get(role) || Object.fromEntries(METRIC_FIELDS.map(field => [field, 0]));
+      for (const field of METRIC_FIELDS) total[field] += Number(row[field]) || 0;
+      roles.set(role, total);
+    }
+  }
+  return [...roles];
+}
+
+function ChatMetricsView({messages}) {
+  const reports = messages.map(message => message.metrics).filter(Boolean);
+  if (!reports.length) return <p>No usage has been recorded for this chat yet.</p>;
+  const roles = summarizeUsage(reports);
+  const number = value => Number(value || 0).toLocaleString();
+  function table(entries) {
+    return <div className="chat-metrics-table"><table>
+      <thead><tr><th>Agent</th><th>Model calls</th><th>Tool calls</th><th>Errors</th><th>Input tokens</th><th>Output tokens</th><th>Tokens reported</th><th>Model time</th><th>Tool time</th></tr></thead>
+      <tbody>{entries.map(([role, row]) => <tr key={role}><th scope="row">{role}</th>
+        <td>{number(row.model_calls)}</td><td>{number(row.tool_calls)}</td><td>{number(row.errors)}</td>
+        <td>{row.token_reports ? number(row.input_tokens) : "—"}</td>
+        <td>{row.token_reports ? number(row.output_tokens) : "—"}</td>
+        <td>{number(row.token_reports)} / {number(row.model_calls)}</td>
+        <td>{number(row.model_ms)} ms</td><td>{number(row.tool_ms)} ms</td>
+      </tr>)}</tbody>
+    </table></div>;
+  }
+  return <>
+    <p>{number(reports.length)} recorded requests in this chat</p>
+    {roles.length ? table(roles) : <p>Only local replies recorded so far. They use no model tokens.</p>}
+    <p>Token totals reflect provider-reported usage. Parallel calls can overlap in time.</p>
+    {reports.map((report, index) => <details key={index}>
+      <summary>Request {index + 1} · {report.outcome} · {number(report.elapsed_ms)} ms</summary>
+      {Object.keys(report.agents || {}).length ? table(summarizeUsage([report])) : <p>No agent calls recorded.</p>}
+    </details>)}
+  </>;
+}
+
 export default function ChatPanel({onSettings, onPlot}) {
   const [key] = useState(storageKey);
   const [chat, setChat] = useState(() => loadThreads(key));
   const [input, setInput] = useState("");
   const [files, setFiles] = useState([]);
+  const [conversationView, setConversationView] = useState("chat");
   const [storageError, setStorageError] = useState(false);
   const [sidebar, setSidebar] = useState(() => sidebarPreferences(key));
   const drag = useRef(null);
@@ -267,6 +311,7 @@ export default function ChatPanel({onSettings, onPlot}) {
       .map(entry => ({role: entry.role, content: (entry.memoryText ?? entry.text).slice(0, 1500)}));
 
     const attachments = files;
+    const requestStarted = performance.now();
     busyThreads.current.add(threadId);
     setPending(current => ({...current, [threadId]: true}));
     clearComposer();
@@ -285,9 +330,12 @@ export default function ChatPanel({onSettings, onPlot}) {
         role: "assistant", text: answer,
         memoryText: typeof data?.memory_answer === "string" ? data.memory_answer : answer,
         artifacts: bridgeArtifacts(data),
+        metrics: data?.metrics ?? (quickReply ? {agents: {}, outcome: "local reply", elapsed_ms: Math.round(performance.now() - requestStarted)} : undefined),
       });
     } catch (error) {
-      appendMessage(threadId, {role: "error", text: (/^Cannot reach /.test(error.message) ?
+      appendMessage(threadId, {role: "error",
+        metrics: error.metrics ?? {agents: {}, outcome: "failed", elapsed_ms: Math.round(performance.now() - requestStarted)},
+        text: (/^Cannot reach /.test(error.message) ?
         "I can’t reach the weather service right now. Check the connection settings and try again." :
         "I couldn’t complete that request. " + error.message)});
     } finally {
@@ -354,6 +402,13 @@ export default function ChatPanel({onSettings, onPlot}) {
         <span aria-hidden="true">{sidebar.open ? "‹" : "›"}</span>
       </div>
       <div className="chat-thread-conversation">
+        <nav className="chat-metrics-tabs" aria-label="Conversation view">
+          <button type="button" aria-pressed={conversationView === "chat"} onClick={() => setConversationView("chat")}>Chat</button>
+          <button type="button" aria-pressed={conversationView === "metrics"} onClick={() => setConversationView("metrics")}>Metrics</button>
+        </nav>
+        {conversationView === "metrics" ? <section className="chat-metrics-panel" aria-label="Metrics for this chat">
+          <ChatMetricsView messages={selected.messages}/>
+        </section> : <>
         {!sidebar.open && storageError && <p role="status">This browser could not save chat history.</p>}
         <div className="chat-messages">
           {!selected.messages.length && <p>{WELCOME}</p>}
@@ -383,6 +438,7 @@ export default function ChatPanel({onSettings, onPlot}) {
           <button className="chat-send-button" disabled={busy || (!input.trim() && !files.length)}
             title="Send message"><span>↑</span></button>
         </form>
+        </>}
       </div>
     </div>
   </>;
