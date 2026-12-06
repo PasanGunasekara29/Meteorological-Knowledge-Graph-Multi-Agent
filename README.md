@@ -1,7 +1,37 @@
 # Meteorological-Knowledge-Graph-Multi-Agent
-A Task-Oriented Multi-Agent Architecture for Meteorological Knowledge Graph Integration and Analysis
 
-## Launch the application
+A task-oriented multi-agent architecture for meteorological knowledge graph integration and analysis.
 
-- **[Open Weather Assistant](https://pasangunasekara29.github.io/Meteorological-Knowledge-Graph-Multi-Agent/)** — public frontend interface.
-- **[Open Weather Assistant — VPN mode](https://pasangunasekara29.github.io/Meteorological-Knowledge-Graph-Multi-Agent/?mode=vpn)** — private weather-data testing; requires authorized university VPN access and the local Python proxy running on your computer. Live chat backend integration is pending.
+## Query the LangGraph agent in VPN mode
+
+1. Download [weather_langgraph_github_vpn.ipynb](./weather_langgraph_github_vpn.ipynb) and open it in a Jupyter kernel running on the **same computer as the browser**.
+2. Set the PostgreSQL host, port, and role at the top of the cell. Connect to your university VPN when the database host requires it.
+3. Run the cell and enter the PostgreSQL and OpenAI credentials when prompted. Wait for `VPN bridge ready at http://127.0.0.1:9000`.
+4. Keep the kernel running and open [Weather Assistant in VPN mode](https://pasangunasekara29.github.io/Meteorological-Knowledge-Graph-Multi-Agent/?mode=vpn). Allow local-network access if the browser prompts for it.
+5. Send a text question such as “Find the latest weather data for Dewulwewa in both databases and plot the temperature.”
+
+VPN-mode chat uses a loopback-only bridge. Database and model credentials stay in the local Python processes. The bridge runs the LangGraph orchestrator, data agent and visualization agent; it exposes charts, CSVs and downloaded files for the current request via temporary local links.
+
+In VPN mode, the Historical graph reads PostgreSQL through the bridge. Select a location, variable, time range, and **PostgreSQL source** to switch between `weather_db` and `weather_buffer_db`. The bridge serves up to 10,000 recent observations for the selected range and excludes forecast records. Use **Show in graph** on a generated chart or image to display it beside chat. Text chat is supported; attachments require another backend.
+
+If port 9000 is in use, stop the earlier local proxy before starting the notebook bridge. To stop the notebook bridge, interrupt or shut down the kernel. Public frontend settings remain available for a separately configured approved HTTPS API.
+
+### If chat says “Failed to fetch”
+
+Open [the loopback health check](http://127.0.0.1:9000/api/health) in the same browser you use for GitHub Pages. The notebook bridge returns `{"status":"ok","service":"weather-langgraph"}`. If the page cannot open, the browser cannot reach the local bridge. Make sure the running notebook has printed “VPN bridge ready” and that port 9000 belongs to that bridge.
+
+If Jupyter runs on a different machine, browser loopback still points to your computer. With authorized SSH access, run this on your computer and keep it running while you use the page:
+
+```bash
+ssh -N -L 127.0.0.1:9000:127.0.0.1:9000 USER@JUPYTER_HOST
+```
+
+Alternatively, if your deployer has provided an approved HTTPS backend, enter its base URL in **Connection settings**, select **Test connection**, then **Save connection**. The backend must accept the GitHub Pages origin and provide the health and chat endpoints. The VPN-mode address is stored separately from the public-mode address.
+
+If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
+
+### Chat threads and memory
+
+Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Use **Show chats** if the sidebar is hidden. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
+
+VPN chat sends up to 12 recent user and assistant messages from the selected thread with each request. Recent context lets the agent interpret follow-ups such as “plot that for last month.” Thread history lives in the browser, so it does not synchronize to another browser or survive clearing this site's stored data. Chart and download URLs retain their original expiry even when a conversation is saved.
