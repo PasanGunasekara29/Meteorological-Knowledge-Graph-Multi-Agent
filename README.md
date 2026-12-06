@@ -15,3 +15,17 @@ VPN-mode chat uses a loopback-only bridge. Database and model credentials stay i
 This bridge supplies chat and its generated files. The separate time-series panel uses its own observations API. Text chat is supported through this bridge; image and PDF attachments require another backend.
 
 If port 9000 is in use, stop the earlier local proxy before starting the notebook bridge. To stop the notebook bridge, interrupt or shut down the kernel. Public frontend settings remain available for a separately configured approved HTTPS API.
+
+### If chat says “Failed to fetch”
+
+Open [the loopback health check](http://127.0.0.1:9000/api/health) in the same browser you use for GitHub Pages. The notebook bridge returns `{"status":"ok","service":"weather-langgraph"}`. If the page cannot open, the browser cannot reach the local bridge. Make sure the running notebook has printed “VPN bridge ready” and that port 9000 belongs to that bridge.
+
+If Jupyter runs on a different machine, browser loopback still points to your computer. With authorized SSH access, run this on your computer and keep it running while you use the page:
+
+```bash
+ssh -N -L 127.0.0.1:9000:127.0.0.1:9000 USER@JUPYTER_HOST
+```
+
+Alternatively, if your deployer has provided an approved HTTPS backend, enter its base URL in **Connection settings**, select **Test connection**, then **Save connection**. The backend must accept the GitHub Pages origin and provide the health and chat endpoints. The VPN-mode address is stored separately from the public-mode address.
+
+If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
