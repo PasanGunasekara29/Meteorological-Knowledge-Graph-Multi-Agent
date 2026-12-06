@@ -90,3 +90,19 @@
   margin-bottom: 8px; color: #eaf4ff; background: #172b43;
   border: 1px solid #456783; border-radius: 5px; cursor: pointer;
 }
+
+/* Keep the destructive action separate from the scrollable thread list. */
+.chat-history-footer { flex: 0 0 auto; padding: 8px; border-top: 1px solid #304b66; }
+.chat-history-delete {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid #a96973;
+  border-radius: 6px;
+  color: #ffe3e7;
+  background: #482934;
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+.chat-history-delete:hover,
+.chat-history-delete:focus-visible { background: #633242; }
