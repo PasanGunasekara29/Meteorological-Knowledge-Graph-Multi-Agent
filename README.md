@@ -12,7 +12,7 @@ A task-oriented multi-agent architecture for meteorological knowledge graph inte
 
 VPN-mode chat uses a loopback-only bridge. Database and model credentials stay in the local Python processes. The bridge runs the LangGraph orchestrator, data agent and visualization agent; it exposes charts, CSVs and downloaded files for the current request via temporary local links.
 
-This bridge supplies chat and its generated files. The separate time-series panel uses its own observations API. Text chat is supported through this bridge; image and PDF attachments require another backend.
+In VPN mode, the Historical graph reads PostgreSQL through the bridge. Select a location, variable, time range, and **PostgreSQL source** to switch between `weather_db` and `weather_buffer_db`. The bridge serves up to 10,000 recent observations for the selected range and excludes forecast records. Use **Show in graph** on a generated chart or image to display it beside chat. Text chat is supported; attachments require another backend.
 
 If port 9000 is in use, stop the earlier local proxy before starting the notebook bridge. To stop the notebook bridge, interrupt or shut down the kernel. Public frontend settings remain available for a separately configured approved HTTPS API.
 
