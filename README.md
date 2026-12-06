@@ -54,6 +54,10 @@ If the workflow fails, look for the reference from the chat message in the runni
 
 Ask “Which cities do you cover?” to see named places with actual numerical weather records. The tool checks both data sources, lists up to 30 names, and marks incomplete results when it cannot check all coverage. You can reply with a place name to request its latest verified recorded temperature.
 
+When a request is ambiguous, the assistant reuses your thread context and asks a short follow-up only if a missing detail prevents a useful answer. The reviewer accepts correctly qualified partial results and general weather explanations. It still checks unsupported measurements and hazard claims.
+
+Download the notebook file itself from GitHub rather than copying its cell through a formatted message. The public-answer formatter uses literal replacements and keeps technical diagnostics in the notebook.
+
 ### Chat threads and memory
 
 Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Drag the blue rail to the right if the sidebar is closed. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
