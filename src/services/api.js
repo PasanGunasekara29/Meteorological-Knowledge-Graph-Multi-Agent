@@ -92,10 +92,19 @@ export const getLatestObservations = (limit = 20) =>
 export const sendChatMessage = async ({
   message,
   files = [],
+  threadId,
+  history = [],
 }) => {
   const formData = new FormData();
 
   formData.append("message", message);
+
+  // The VPN bridge accepts bounded thread history. Existing public API
+  // implementations continue to receive the original form fields.
+  if (isVpnMode() && threadId) {
+    formData.append("thread_id", threadId);
+    formData.append("history", JSON.stringify(history));
+  }
 
   files.forEach((file) => {
     formData.append("files", file);
