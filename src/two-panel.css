@@ -5,3 +5,73 @@
 .two-panel-splitter{flex:0 0 8px;background:#142a3c;cursor:col-resize;touch-action:none;border-inline:1px solid #36536b}
 .two-panel-splitter:hover{background:#1687ff}
 @media(max-width:700px){html,body,#root{overflow:auto}.two-panel-workspace{height:auto;min-height:100dvh;flex-direction:column}.two-panel-workspace>.graph-pane,.two-panel-workspace>.chat-pane{width:100%!important;flex:none!important;height:80dvh!important}.two-panel-splitter{display:none}}
+
+/* Keep the chat list and the current conversation independently scrollable. */
+.chat-thread-layout {
+  display: flex;
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+}
+
+.chat-thread-conversation {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* The sidebar shrinks with the resizable chat pane and can be hidden. */
+.chat-history-sidebar {
+  display: flex;
+  flex: 0 1 clamp(112px, 30%, 185px);
+  flex-direction: column;
+  min-width: 96px;
+  min-height: 0;
+  color: #eaf4ff;
+  background: #101f32;
+  border-right: 1px solid #304b66;
+}
+.chat-history-sidebar[hidden] { display: none; }
+.chat-history-heading { padding: 12px 10px 8px; }
+.chat-history-heading h3 { margin: 0 0 8px; font-size: .8rem; }
+.chat-history-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 8px;
+}
+
+.chat-history-list button,
+.chat-history-new,
+.chat-history-toggle {
+  color: #eaf4ff;
+  background: #172b43;
+  border: 1px solid #456783;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: .8rem;
+}
+.chat-history-new { width: 100%; }
+.chat-history-list button {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  margin-block: 2px;
+  border-color: transparent;
+}
+.chat-history-list button:hover,
+.chat-history-list button[aria-current="true"] {
+  background: #214b72;
+  border-color: #5a96c5;
+}
+.chat-history-sidebar > p { padding: 0 8px; font-size: .75rem; }
