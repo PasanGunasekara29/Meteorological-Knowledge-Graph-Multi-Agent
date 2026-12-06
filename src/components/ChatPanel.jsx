@@ -284,7 +284,7 @@ export default function ChatPanel({onSettings, onPlot}) {
 
   return <>
     <header className="chat-header">
-      <div className="chat-header-copy"><h2 aria-label="Meteoopera Lite">Mete<span className="meteoopera-infinity" aria-hidden="true">∞</span>pera Lite</h2><p>Weather research and multi-agent analysis</p></div>
+      <div className="chat-header-copy"><h2 className="meteoopera-wordmark" aria-label="Meteoopera Lite">Mete<span className="meteoopera-infinity" aria-hidden="true">∞</span>pera Lite</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
         {!sidebar.open && <button type="button" className="chat-history-new-header" onClick={startThread}>New chat</button>}
