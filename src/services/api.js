@@ -45,9 +45,11 @@ const apiRequest = async (path, options = {}, base = backendBase()) => {
 
   if (!response.ok) {
     let message = `Request failed: ${response.status}`;
+    let metrics;
 
     try {
       const errorBody = await response.json();
+      metrics = errorBody?.metrics;
 
       if (errorBody?.message) {
         message = errorBody.message;
@@ -56,7 +58,7 @@ const apiRequest = async (path, options = {}, base = backendBase()) => {
       // Keep the HTTP status message.
     }
 
-    throw new Error(message);
+    throw Object.assign(new Error(message), {metrics});
   }
 
   return response.json();

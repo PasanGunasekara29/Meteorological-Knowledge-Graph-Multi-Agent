@@ -101,113 +101,16 @@ function termLabel(term) {
   return term.value;
 }
 
-function queryForMode(mode) {
-  if (mode === "observations") {
-    return `
-PREFIX core: <${CORE}>
-
-SELECT DISTINCT ?s ?p ?o
-WHERE {
-  ?s a core:Observation .
-  ?s ?p ?o .
-}
-LIMIT 300
-`;
-  }
-
-  if (mode === "knowledge") {
-    return `
-PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-PREFIX owl: <http://www.w3.org/2002/07/owl#>
-PREFIX k: <http://meteo_onto.org/meteo_knowledge/>
-
-# Show the knowledge model's meaningful resource-to-resource structure.
-# Keep datatype values (long text, source URLs, claim strings) out of the force graph
-# so that the visualisation stays readable; these can be inspected in a detail panel.
-SELECT DISTINCT ?s ?p ?o
-WHERE {
-  GRAPH <http://meteo_onto.org/graphs/knowledge> {
-    ?s ?p ?o .
-    FILTER(
-      ?p = rdf:type ||
-      ?p = rdfs:subClassOf ||
-      ?p = k:subtopic ||
-      ?p = k:isSubTopicOf ||
-      ?p = k:hasAssertion ||
-      ?p = k:isAssertionOf ||
-      ?p = k:hasEvidence ||
-      ?p = k:isEvidenceOf
-    )
-    FILTER NOT EXISTS { ?s rdf:type owl:Ontology }
-    FILTER(?o != owl:Ontology)
-    FILTER(isIRI(?o))
-  }
-}
-ORDER BY ?p ?s ?o
-LIMIT 1800
-`;
-  }
-
-  return `
-PREFIX rdf:  <${RDF}>
-PREFIX rdfs: <${RDFS}>
-PREFIX owl:  <${OWL}>
-
-SELECT DISTINCT ?s ?p ?o
-WHERE {
-  GRAPH <http://meteo_onto.org/graphs/full-ontology> {
-    {
-      ?property rdfs:domain ?s ;
-                rdfs:range ?o .
-      BIND(?property AS ?p)
-    }
-    UNION
-    {
-      ?s rdfs:subClassOf ?o .
-      BIND(rdfs:subClassOf AS ?p)
-    }
-    UNION
-    {
-      ?s owl:equivalentClass ?o .
-      BIND(owl:equivalentClass AS ?p)
-    }
-
-    ?s rdf:type ?sType .
-    FILTER(?sType IN (owl:Class, rdfs:Class))
-    OPTIONAL {
-      ?o rdf:type ?oType .
-      FILTER(?oType IN (owl:Class, rdfs:Class))
-    }
-    FILTER(?o = owl:Thing || BOUND(?oType))
-    FILTER(STRSTARTS(STR(?s), "http://meteo_onto.org/"))
-    FILTER(STRSTARTS(STR(?o), "http://meteo_onto.org/") || ?o = owl:Thing)
-  }
-}
-LIMIT 2000
-`;
-}
-async function queryFuseki(mode) {
-  const query =
-    queryForMode(mode);
-
-  const url =
-    `${apiUrl("/api/knowledge/sparql")}?query=${encodeURIComponent(
-      query
-    )}&format=application%2Fsparql-results%2Bjson`;
-
-  const response =
-    await fetch(url, {
-      headers: {
-        Accept:
-          "application/sparql-results+json",
-      },
-    });
+async function queryKnowledgeGraph(mode) {
+  // Send a graph mode; the bridge owns the read-only SPARQL.
+  const query = new URLSearchParams({mode});
+  const response = await fetch(apiUrl(`/api/knowledge/sparql?${query}`), {
+    headers: {Accept: "application/sparql-results+json"},
+  });
 
   if (!response.ok) {
-    throw new Error(
-      `Fuseki HTTP ${response.status}`
-    );
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.message || `Knowledge graph unavailable (HTTP ${response.status}).`);
   }
 
   return response.json();
@@ -390,7 +293,7 @@ export default function LODGraph({
 
       try {
         const result =
-          await queryFuseki(mode);
+          await queryKnowledgeGraph(mode);
 
         const graph =
           makeGraph(result);

@@ -137,3 +137,14 @@
   line-height: 1;
   transform: translateY(-.07em);
 }
+
+/* Conversation metrics use the same dark-blue palette as chat history. */
+.chat-metrics-tabs { display: flex; gap: 8px; padding: 8px 12px; background: #0b2035; }
+.chat-metrics-tabs button { background: #102c47; color: #eaf4ff; border: 1px solid #315d80; border-radius: 5px; padding: 5px 10px; cursor: pointer; }
+.chat-metrics-tabs button[aria-pressed="true"] { background: #214b72; border-color: #79c9ff; }
+.chat-metrics-panel { flex: 1; min-height: 0; overflow: auto; padding: 12px; color: #eaf4ff; background: #0b2035; }
+.chat-metrics-table { overflow-x: auto; }
+.chat-metrics-table table { border-collapse: collapse; width: 100%; font-size: .8rem; }
+.chat-metrics-table th, .chat-metrics-table td { padding: 6px 8px; border-bottom: 1px solid #315d80; text-align: left; white-space: nowrap; }
+.chat-metrics-panel details { margin: 8px 0; }
+.chat-metrics-panel summary { cursor: pointer; }

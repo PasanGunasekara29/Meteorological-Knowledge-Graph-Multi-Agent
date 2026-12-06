@@ -32,6 +32,12 @@ In VPN mode, the Historical graph reads PostgreSQL through the bridge. Select a 
 
 If port 9000 is in use, stop the earlier local proxy before starting the notebook bridge. To stop the notebook bridge, interrupt or shut down the kernel. Public frontend settings remain available for a separately configured approved HTTPS API.
 
+### Knowledge graph and ontology views
+
+Open **LOD View** and choose **Knowledge**, **Ontology**, or **Observations**. The notebook bridge now serves those views from the configured SPARQL query endpoint. The default is `http://127.0.0.1:3030/Meteo_Ontology/query` on the Jupyter host. If the dataset has a different name or host, set `METEO_KG_QUERY_URL` before running the bridge. For an authenticated graph server, configure `METEO_KG_USER` and `METEO_KG_PASSWORD` in the kernel environment.
+
+The panel sends a view name. The local bridge runs a bounded read-only query and returns the graph triples. The current deployed page is compatible with this notebook through its original query format.
+
 ### If chat says “Failed to fetch”
 
 Open [the loopback health check](http://127.0.0.1:9000/api/health) in the same browser you use for GitHub Pages. The notebook bridge returns `{"status":"ok","service":"weather-langgraph"}`. If the page cannot open, the browser cannot reach the local bridge. Make sure the running notebook has printed “VPN bridge ready” and that port 9000 belongs to that bridge.
@@ -45,6 +51,18 @@ ssh -N -L 127.0.0.1:9000:127.0.0.1:9000 USER@JUPYTER_HOST
 Alternatively, if your deployer has provided an approved HTTPS backend, enter its base URL in **Connection settings**, select **Test connection**, then **Save connection**. The backend must accept the GitHub Pages origin and provide the health and chat endpoints. The VPN-mode address is stored separately from the public-mode address.
 
 If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
+
+### Quick questions and error references
+
+Say “Hi” for an introduction, or “I need to know the weather” for help choosing current conditions, a forecast, or past weather. These introductory replies work even when the bridge is unreachable. Try “Dewulwewa weather” for the latest verified recorded temperature available in each source. These quick requests can run without a model call. Dated observations are shown with their units and observation time. For forecasts, plots, satellite and radar imagery, or downloads, the full agent workflow and independent validation still run.
+
+If the workflow fails, look for the reference from the chat message in the running notebook’s output. The notebook logs the error locally with known credentials removed.
+
+Ask “Which cities do you cover?” to see named places with actual numerical weather records. The tool checks both data sources, lists up to 30 names, and marks incomplete results when it cannot check all coverage. You can reply with a place name to request its latest verified recorded temperature.
+
+When a request is ambiguous, the assistant reuses your thread context and asks a short follow-up only if a missing detail prevents a useful answer. The reviewer accepts correctly qualified partial results and general weather explanations. It still checks unsupported measurements and hazard claims.
+
+Download the notebook file itself from GitHub rather than copying its cell through a formatted message. The public-answer formatter uses literal replacements and keeps technical diagnostics in the notebook.
 
 ### Chat threads and memory
 
