@@ -4,6 +4,7 @@ import TimeSeriesPanel from "./components/TimeSeriesPanel.jsx";
 import {backendStorageKey,getHealth,isVpnMode,normalizeApiBase} from "./services/api.js";
 class Boundary extends React.Component{state={error:null};static getDerivedStateFromError(error){return {error};}render(){return this.state.error?<div className="notice">Panel unavailable: {this.state.error.message}</div>:this.props.children;}}
 export default function App(){
+ const [plot,setPlot]=useState(null);
  const [width,setWidth]=useState(57),[settings,setSettings]=useState(false),[api,setApi]=useState(localStorage.getItem(backendStorageKey())||""),[error,setError]=useState(""),[status,setStatus]=useState(""),[testing,setTesting]=useState(false);
  const vpn=isVpnMode(), defaultBase="http://127.0.0.1:9000";
  function resize(e){const start=e.clientX,initial=width;e.currentTarget.setPointerCapture(e.pointerId);const el=e.currentTarget;el.onpointermove=event=>setWidth(Math.max(30,Math.min(75,initial+(event.clientX-start)/window.innerWidth*100)));el.onpointerup=el.onpointercancel=()=>{el.onpointermove=null;};}
@@ -32,8 +33,15 @@ export default function App(){
   }
  }
  return <><main className="two-panel-workspace" style={{"--graph-column-width":width+"%"}}>
- <section className="graph-pane"><Boundary><TimeSeriesPanel spatialSelection={null}/></Boundary></section>
+ <section className="graph-pane">
+ {plot ? <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
+  <div><button type="button" onClick={()=>setPlot(null)}>Back to observations</button></div>
+  {plot.kind==="html"
+   ? <iframe title={plot.name} src={plot.url} sandbox="allow-scripts" style={{border:0,width:"100%",flex:1,minHeight:400}}/>
+   : <img src={plot.url} alt={plot.name} style={{width:"100%",objectFit:"contain",flex:1,minHeight:0}}/>}
+ </div> : <Boundary><TimeSeriesPanel spatialSelection={null}/></Boundary>}
+ </section>
  <div className="two-panel-splitter" role="separator" aria-label="Resize analysis and chat" onPointerDown={resize}/>
- <section className="chat-pane"><ChatPanel onClose={()=>setSettings(true)} onSettings={()=>setSettings(x=>!x)}/></section>
+ <section className="chat-pane"><ChatPanel onPlot={setPlot} onClose={()=>setSettings(true)} onSettings={()=>setSettings(x=>!x)}/></section>
  </main>{settings&&<form className="settings" onSubmit={save}><h2>Backend connection</h2><label>Backend API base URL <input value={api} onChange={e=>{setApi(e.target.value);setError("");setStatus("");}} placeholder={vpn?defaultBase:"https://api.example.org"}/></label><button type="button" onClick={testConnection} disabled={testing}>{testing?"Testing…":"Test connection"}</button><button>Save connection</button><button type="button" onClick={()=>setSettings(false)}>Close</button><span role={error?"alert":"status"}>{error||status||(vpn?"Leave blank to use the local notebook bridge on port 9000.":"Enter an approved HTTPS backend address.")}</span></form>}</>;
 }
