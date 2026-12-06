@@ -490,7 +490,7 @@ function TimeSeriesPanel({ spatialSelection }) {
       if (!normalizedRows.length) {
         setError(
           databaseSource === "auto" && isVpnMode()
-            ? "Neither database returned historical observations for this location, variable, and time range."
+            ? "No historical observations are available for this location, variable, and time range."
             : "No historical observations were returned for this location, variable, and time range."
         );
       }
@@ -588,7 +588,7 @@ function TimeSeriesPanel({ spatialSelection }) {
       const allRows =
         locationResults.flat();
       const sources = new Set(allRows.map(row=>row.source).filter(Boolean));
-      if (sources.size > 1) throw new Error("Choose one PostgreSQL source to compare these locations.");
+      if (sources.size > 1) throw new Error("Choose one observation source to compare these locations.");
       setHistoricalSource([...sources][0] || null);
       const units = new Set(allRows.map(row=>row.unit).filter(Boolean));
       if (units.size > 1) throw new Error("Selected locations use different units.");
@@ -1835,8 +1835,8 @@ function TimeSeriesPanel({ spatialSelection }) {
             {panelView === "timeseries"
               ? (
                 selectedLocation
-                  ? `${selectedLocation.location_name} - ${mode === "historical" && historicalSource ? (historicalSource === "buffer" ? "weather_buffer_db" : "weather_db") : "PostgreSQL observations"}`
-                  : "PostgreSQL observations"
+                  ? `${selectedLocation.location_name} - ${mode === "historical" && historicalSource ? (historicalSource === "buffer" ? "incoming observations" : "processed observations") : "weather observations"}`
+                  : "weather observations"
               )
               : "Linked Open Data"}
           </p>
@@ -1845,11 +1845,11 @@ function TimeSeriesPanel({ spatialSelection }) {
         <div className="graph-header-actions">
           {isVpnMode() && mode === "historical" && (
             <label>
-              PostgreSQL source{" "}
+              observation source{" "}
               <select value={databaseSource} onChange={event => setDatabaseSource(event.target.value)}>
                 <option value="auto">Automatic · processed then buffer</option>
-                <option value="weather">Processed · weather_db</option>
-                <option value="buffer">Buffer · weather_buffer_db</option>
+                <option value="weather">Processed observations</option>
+                <option value="buffer">Incoming observations</option>
               </select>
             </label>
           )}

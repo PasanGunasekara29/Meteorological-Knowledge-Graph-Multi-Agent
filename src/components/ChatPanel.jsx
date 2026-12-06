@@ -12,6 +12,20 @@ function newThread() {
   return {id: crypto.randomUUID(), title: "New chat", messages: [], updatedAt: Date.now()};
 }
 
+// Removing a thread never changes another thread's messages. If the
+// selected thread is removed, reopen the most recently updated one.
+function removeThread(current, threadId, replacement) {
+  const remaining = current.threads.filter(thread => thread.id !== threadId);
+  if (remaining.length === current.threads.length) return current;
+  if (!remaining.length) return {active: replacement.id, threads: [replacement]};
+  if (current.active !== threadId) return {...current, threads: remaining};
+
+  const next = remaining.reduce((newest, thread) =>
+    (thread.updatedAt || 0) > (newest.updatedAt || 0) ? thread : newest
+  );
+  return {active: next.id, threads: remaining};
+}
+
 function loadThreads(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || "null");
@@ -29,6 +43,17 @@ function loadThreads(key) {
   }
   const thread = newThread();
   return {active: thread.id, threads: [thread]};
+}
+
+// Older replies can remain in browser history. Protect their visible text
+// using the same neutral labels without modifying saved user questions.
+function displayMessage(entry) {
+  if (entry.role !== "assistant") return entry.text;
+  return entry.text
+    .replace(/\bweather[_ -]*buffer[_ -]*db\b(?:\.[\w.]+)?/gi, "incoming weather records")
+    .replace(/\bweather[_ -]*db\b(?:\.[\w.]+)?/gi, "processed weather records")
+    .replace(/\b(?:LangGraph|MCP|orchestrator|data agent|visualization agent)\b/gi, "weather assistant")
+    .replace(/\b(?:PostgreSQL|psycopg|FastAPI|Uvicorn)\b/gi, "weather service");
 }
 
 function bridgeArtifacts(data) {
@@ -49,13 +74,32 @@ function bridgeArtifacts(data) {
   });
 }
 
+// Persist layout preferences independently from the conversation records.
+const MIN_SIDEBAR_WIDTH = 112;
+const MAX_SIDEBAR_WIDTH = 320;
+const clampSidebarWidth = width =>
+  Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width));
+
+function sidebarPreferences(key) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key + ":layout") || "{}");
+    return {
+      open: value.open !== false,
+      width: Number.isFinite(value.width) ? clampSidebarWidth(value.width) : 176,
+    };
+  } catch {
+    return {open: true, width: 176};
+  }
+}
+
 export default function ChatPanel({onSettings, onPlot}) {
   const [key] = useState(storageKey);
   const [chat, setChat] = useState(() => loadThreads(key));
   const [input, setInput] = useState("");
   const [files, setFiles] = useState([]);
   const [storageError, setStorageError] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebar, setSidebar] = useState(() => sidebarPreferences(key));
+  const drag = useRef(null);
   const [pending, setPending] = useState({});
   const picker = useRef(null);
   const busyThreads = useRef(new Set());
@@ -76,6 +120,43 @@ export default function ChatPanel({onSettings, onPlot}) {
     }
   }, [chat, key]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(key + ":layout", JSON.stringify(sidebar));
+    } catch {
+      // The controls still work if the browser cannot persist preferences.
+    }
+  }, [key, sidebar]);
+
+  function resizeSidebar(width) {
+    setSidebar(current => ({...current, width: clampSidebarWidth(width)}));
+  }
+
+  function beginSidebarDrag(event) {
+    if (event.button !== 0) return;
+    // Pointer capture keeps the drag active even outside the divider.
+    const currentWidth = event.currentTarget.previousElementSibling.getBoundingClientRect().width;
+    drag.current = {x: event.clientX, width: currentWidth};
+    event.currentTarget.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }
+
+  function moveSidebarDrag(event) {
+    if (drag.current) resizeSidebar(drag.current.width + event.clientX - drag.current.x);
+  }
+
+  function stopSidebarDrag() {
+    drag.current = null;
+  }
+
+  function resizeByKeyboard(event) {
+    const steps = {ArrowLeft: sidebar.width - 16, ArrowRight: sidebar.width + 16,
+                   Home: MIN_SIDEBAR_WIDTH, End: MAX_SIDEBAR_WIDTH};
+    if (!Object.hasOwn(steps, event.key)) return;
+    event.preventDefault();
+    resizeSidebar(steps[event.key]);
+  }
+
   function clearComposer() {
     setInput("");
     setFiles([]);
@@ -95,6 +176,19 @@ export default function ChatPanel({onSettings, onPlot}) {
     clearComposer();
     onPlot?.(null);
     setChat(current => ({active: thread.id, threads: [thread, ...current.threads]}));
+  }
+
+  function deleteSelectedThread() {
+    // Confirm before losing the transcript. The persistence effect saves
+    // the updated thread list under the existing browser storage key.
+    if (!selected || !window.confirm('Delete "' + selected.title + '"? This removes its saved messages.')) {
+      return;
+    }
+    const threadId = selected.id;
+    const replacement = newThread();
+    clearComposer();
+    onPlot?.(null);
+    setChat(current => removeThread(current, threadId, replacement));
   }
 
   function appendMessage(threadId, entry) {
@@ -163,20 +257,22 @@ export default function ChatPanel({onSettings, onPlot}) {
       <div className="chat-header-copy"><h2>Weather Assistant</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
-        <button type="button" className="chat-history-toggle" aria-expanded={sidebarOpen}
-          aria-controls="weather-chat-history" onClick={() => setSidebarOpen(open => !open)}>
-          {sidebarOpen ? "Hide chats" : "Show chats"}
+        <button type="button" className="chat-history-toggle" aria-expanded={sidebar.open}
+          aria-controls="weather-chat-history" onClick={() => setSidebar(current => ({...current, open: !current.open}))}>
+          {sidebar.open ? "Hide chats" : "Show chats"}
         </button>
-        {!sidebarOpen && <button type="button" className="chat-history-toggle" onClick={startThread}>New chat</button>}
+        {!sidebar.open && <button type="button" className="chat-history-toggle" onClick={startThread}>New chat</button>}
       </div>
     </header>
     <div className="chat-weather-background"/>
     <div className="chat-weather-overlay"/>
     {/* The sidebar reuses the saved thread state; switching threads never clears history. */}
-    <div className="chat-thread-layout">
-      <aside id="weather-chat-history" className="chat-history-sidebar" aria-label="Chat history" hidden={!sidebarOpen}>
+    <div className="chat-thread-layout" style={{"--chat-sidebar-width": sidebar.width + "px"}}>
+      <aside id="weather-chat-history" className="chat-history-sidebar" aria-label="Chat history" hidden={!sidebar.open}>
         <div className="chat-history-heading">
-          <h3>Chats</h3>
+          <div className="chat-history-title"><h3>Chats</h3>
+            <button type="button" aria-label="Close chat sidebar" onClick={() => setSidebar(current => ({...current, open: false}))}>×</button>
+          </div>
           <button type="button" className="chat-history-new" onClick={startThread}>New chat</button>
         </div>
         <ul className="chat-history-list">
@@ -189,15 +285,26 @@ export default function ChatPanel({onSettings, onPlot}) {
             </li>
           ))}
         </ul>
+        <div className="chat-history-footer">
+          <button type="button" className="chat-history-delete" onClick={deleteSelectedThread}>
+            Delete selected chat
+          </button>
+        </div>
         {storageError && <p role="status">This browser could not save chat history.</p>}
       </aside>
+      {sidebar.open && <div className="chat-history-resize" role="separator" tabIndex={0}
+        aria-label="Resize chat sidebar" aria-orientation="vertical" aria-controls="weather-chat-history"
+        aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} aria-valuenow={sidebar.width}
+        onPointerDown={beginSidebarDrag} onPointerMove={moveSidebarDrag}
+        onPointerUp={stopSidebarDrag} onPointerCancel={stopSidebarDrag}
+        onLostPointerCapture={stopSidebarDrag} onKeyDown={resizeByKeyboard}/>}
       <div className="chat-thread-conversation">
-        {!sidebarOpen && storageError && <p role="status">This browser could not save chat history.</p>}
+        {!sidebar.open && storageError && <p role="status">This browser could not save chat history.</p>}
         <div className="chat-messages">
           {!selected.messages.length && <p>Ask about weather, satellite imagery, or radar.</p>}
           {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
             <div className="message-label">{message.role === "user" ? "You" : "Weather Assistant"}</div>
-            <div className="message-content">{message.text}</div>
+            <div className="message-content">{displayMessage(message)}</div>
             {message.artifacts?.length > 0 && <ul aria-label="Files from this request">
               {message.artifacts.map(artifact => <li key={artifact.url}>
                 {(artifact.kind === "html" || artifact.kind === "png") && onPlot &&
