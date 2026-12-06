@@ -1,5 +1,5 @@
 import React from "react";
-import { apiUrl } from "../services/api.js";
+import { apiUrl, isVpnMode } from "../services/api.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import LODGraph from "./LODGraph.jsx";
 
@@ -197,10 +197,13 @@ function TimeSeriesPanel({ spatialSelection }) {
   const [chartHeight, setChartHeight] = useState(Math.max(240,Math.round(window.innerHeight*0.40)));
   const [draggingDivider, setDraggingDivider] = useState(false);
 
-  const [mode, setMode] = useState("current_forecast");
+  const [mode, setMode] = useState(() => isVpnMode() ? "historical" : "current_forecast");
 
   const [variable, setVariable] =
     useState("air_temperature");
+
+  const [historicalUnit, setHistoricalUnit] = useState(null);
+  const [databaseSource, setDatabaseSource] = useState("weather");
 
   const [locations, setLocations] = useState([]);
 
@@ -248,6 +251,9 @@ function TimeSeriesPanel({ spatialSelection }) {
       ) || VARIABLES[0],
     [variable]
   );
+  const chartUnit = mode === "historical" && isVpnMode()
+    ? (historicalUnit || "unit unavailable")
+    : selectedVariable.unit;
 
   /* ============================================================
      SELECTED LOCATION
@@ -391,6 +397,7 @@ function TimeSeriesPanel({ spatialSelection }) {
     try {
       const params =
         new URLSearchParams({
+          ...(isVpnMode() ? {source: databaseSource} : {}),
           variable,
           location,
           start: toApiDate(start),
@@ -404,7 +411,7 @@ function TimeSeriesPanel({ spatialSelection }) {
 
       if (!response.ok) {
         throw new Error(
-          `Historical API returned HTTP ${response.status}`
+          (await response.json().catch(() => null))?.message || `Historical API returned HTTP ${response.status}`
         );
       }
 
@@ -425,6 +432,7 @@ function TimeSeriesPanel({ spatialSelection }) {
        * The API may contain duplicate rows with the same
        * observed_time. Treat one timestamp as one chart point.
        */
+      setHistoricalUnit(Array.isArray(data) ? data.find(row => row?.unit)?.unit ?? null : null);
       const grouped = new Map();
 
       (Array.isArray(data) ? data : []).forEach(
@@ -531,6 +539,7 @@ function TimeSeriesPanel({ spatialSelection }) {
 
             const params =
               new URLSearchParams({
+                ...(isVpnMode() ? {source: databaseSource} : {}),
                 variable,
                 location:
                   locationCode,
@@ -574,6 +583,9 @@ function TimeSeriesPanel({ spatialSelection }) {
 
       const allRows =
         locationResults.flat();
+      const units = new Set(allRows.map(row=>row.unit).filter(Boolean));
+      if (units.size > 1) throw new Error("Selected locations use different units.");
+      setHistoricalUnit([...units][0] || null);
 
       /*
        * Group records by observation timestamp.
@@ -755,6 +767,7 @@ function TimeSeriesPanel({ spatialSelection }) {
   }, [
     spatialSelection,
     variable,
+    databaseSource,
   ]);
 
   /*
@@ -852,6 +865,7 @@ function TimeSeriesPanel({ spatialSelection }) {
   }, [
     location,
     variable,
+    databaseSource,
   ]);
 
   /* ============================================================
@@ -1328,7 +1342,7 @@ function TimeSeriesPanel({ spatialSelection }) {
       mode === "risk" ? "bar" : "line";
 
     let label =
-      `${selectedVariable.label} (${selectedVariable.unit})`;
+      `${selectedVariable.label} (${chartUnit})`;
 
     if (mode === "current_forecast") {
       label = `Forecast ${selectedVariable.label}`;
@@ -1437,7 +1451,7 @@ function TimeSeriesPanel({ spatialSelection }) {
                       return `${label}: ${value.toFixed(3)}`;
                     }
 
-                    return `${label}: ${value.toFixed(2)} ${selectedVariable.unit}`;
+                    return `${label}: ${value.toFixed(2)} ${chartUnit}`;
                   },
                 },
               },
@@ -1470,7 +1484,7 @@ function TimeSeriesPanel({ spatialSelection }) {
                   display: true,
                   text: indexMode
                     ? "Index (0-1)"
-                    : selectedVariable.unit,
+                    : chartUnit,
                   color: "#8fc9e8",
                   font: {
                     weight: "normal",
@@ -1528,7 +1542,7 @@ function TimeSeriesPanel({ spatialSelection }) {
       : chartMax + chartPadding;
     chart.options.scales.y.title.text = indexMode
       ? "Index (0-1)"
-      : selectedVariable.unit;
+      : chartUnit;
 
     chart.options.plugins.tooltip.callbacks.label = (context) => {
       const value = Number(context.parsed.y);
@@ -1537,7 +1551,7 @@ function TimeSeriesPanel({ spatialSelection }) {
         return `${label}: ${value.toFixed(3)}`;
       }
 
-      return `${label}: ${value.toFixed(2)} ${selectedVariable.unit}`;
+      return `${label}: ${value.toFixed(2)} ${chartUnit}`;
     };
 
     /*
@@ -1550,6 +1564,7 @@ function TimeSeriesPanel({ spatialSelection }) {
     chartRows,
     mode,
     selectedVariable,
+    chartUnit,
     panelView,
   ]);
 
@@ -1821,6 +1836,15 @@ function TimeSeriesPanel({ spatialSelection }) {
         </div>
 
         <div className="graph-header-actions">
+          {isVpnMode() && mode === "historical" && (
+            <label>
+              PostgreSQL source{" "}
+              <select value={databaseSource} onChange={event => setDatabaseSource(event.target.value)}>
+                <option value="weather">Processed · weather_db</option>
+                <option value="buffer">Buffer · weather_buffer_db</option>
+              </select>
+            </label>
+          )}
 
           <button
             type="button"
@@ -1890,7 +1914,7 @@ function TimeSeriesPanel({ spatialSelection }) {
             {displayValue(latest)}
 
             {latest !== null &&
-              ` ${selectedVariable.unit}`}
+              ` ${chartUnit}`}
           </strong>
         </div>
 
