@@ -52,6 +52,8 @@ Say “Hi” for an introduction, or “I need to know the weather” for help c
 
 If the workflow fails, look for the reference from the chat message in the running notebook’s output. The notebook logs the error locally with known credentials removed.
 
+Ask “Which cities do you cover?” to see named places with actual numerical weather records. The tool checks both data sources, lists up to 30 names, and marks incomplete results when it cannot check all coverage. You can reply with a place name to request its latest verified recorded temperature.
+
 ### Chat threads and memory
 
 Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Drag the blue rail to the right if the sidebar is closed. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
