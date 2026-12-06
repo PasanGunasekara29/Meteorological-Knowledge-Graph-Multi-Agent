@@ -91,3 +91,5 @@ The independent visualization agent can build a time series, monthly sample cycl
 Date ranges use an exclusive end. Specify observation time, forecast valid time, forecast run time, or recorded time when it matters. Dates and clock times entered without an offset are interpreted in Sri Lanka time.
 
 Example: “Export all Dewulwewa observations from September 1 through September 30, 2026, and plot air temperature.”
+
+Ordinary general-knowledge questions go to the general answer route and use no weather lookup. Questions about particular places, observations, forecasts, charts or downloads keep their weather-data workflow. An explicit request like “All Dewulwewa temperature records” lists recorded readings and provides the complete CSV for sources that export successfully.
