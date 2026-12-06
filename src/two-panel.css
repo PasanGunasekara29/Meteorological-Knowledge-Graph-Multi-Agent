@@ -27,15 +27,23 @@
 /* The sidebar shrinks with the resizable chat pane and can be hidden. */
 .chat-history-sidebar {
   display: flex;
-  flex: 0 1 min(var(--chat-sidebar-width, 176px), 55%);
+  flex: 1 1 auto;
   flex-direction: column;
-  min-width: 96px;
+  min-width: 100px;
   min-height: 0;
   color: #eaf4ff;
-  background: #101f32;
-  border-right: 1px solid #304b66;
+  background: #0b2035;
 }
-.chat-history-sidebar[hidden] { display: none; }
+/* Animating the clipped wrapper keeps the rail visible at zero width. */
+.chat-history-drawer {
+  display: flex;
+  flex: 0 0 var(--chat-sidebar-width, 176px);
+  max-width: 55%;
+  overflow: hidden;
+  background: #0b2035;
+  transition: flex-basis 160ms ease;
+}
+.chat-thread-layout[data-dragging="true"] .chat-history-drawer { transition: none; }
 .chat-history-heading { padding: 12px 10px 8px; }
 .chat-history-heading h3 { margin: 0 0 8px; font-size: .8rem; }
 .chat-history-list {
@@ -49,10 +57,12 @@
 
 .chat-history-list button,
 .chat-history-new,
-.chat-history-toggle {
+.chat-history-new-header,
+.weather-plot-back {
+  color-scheme: dark;
   color: #eaf4ff;
-  background: #172b43;
-  border: 1px solid #456783;
+  background: #102c47;
+  border: 1px solid #315d80;
   border-radius: 6px;
   cursor: pointer;
   padding: 6px 8px;
@@ -76,33 +86,37 @@
 }
 .chat-history-sidebar > p { padding: 0 8px; font-size: .75rem; }
 
-/* The separator has a wider hit area than its visible rule and works with the keyboard. */
+/* A visible blue rail is the sole close/reopen control. */
 .chat-history-resize {
-  flex: 0 0 7px;
+  flex: 0 0 13px;
+  display: grid;
+  place-items: center;
   cursor: col-resize;
   touch-action: none;
-  background: linear-gradient(90deg, transparent 3px, #34516d 3px, #34516d 4px, transparent 4px);
+  user-select: none;
+  color: #a8c7e7;
+  background: #0e2941;
+  border-inline: 1px solid #244863;
 }
+.chat-history-resize span { line-height: 1; pointer-events: none; }
+.chat-history-resize[data-closed="true"] { flex-basis: 19px; color: #d7ecff; }
 .chat-history-resize:hover,
-.chat-history-resize:focus-visible { background: #5289b6; outline: 1px solid #9bd2ff; }
-.chat-history-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.chat-history-title button {
-  margin-bottom: 8px; color: #eaf4ff; background: #172b43;
-  border: 1px solid #456783; border-radius: 5px; cursor: pointer;
+.chat-history-resize:focus-visible { background: #245478; outline: 1px solid #85bced; }
+@media (prefers-reduced-motion: reduce) {
+  .chat-history-drawer { transition: none; }
 }
-
 /* Keep the destructive action separate from the scrollable thread list. */
 .chat-history-footer { flex: 0 0 auto; padding: 8px; border-top: 1px solid #304b66; }
 .chat-history-delete {
   width: 100%;
   padding: 6px 8px;
-  border: 1px solid #a96973;
+  border: 1px solid #315d80;
   border-radius: 6px;
-  color: #ffe3e7;
-  background: #482934;
+  color: #f0dfe7;
+  background: #102c47;
   font: inherit;
   font-size: .75rem;
   cursor: pointer;
 }
 .chat-history-delete:hover,
-.chat-history-delete:focus-visible { background: #633242; }
+.chat-history-delete:focus-visible { background: #214566; }
