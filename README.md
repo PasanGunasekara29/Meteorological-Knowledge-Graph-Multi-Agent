@@ -46,6 +46,12 @@ Alternatively, if your deployer has provided an approved HTTPS backend, enter it
 
 If direct health works but the connection test fails, check the GitHub Pages site's local-network permission in your browser. For an HTTPS backend, check the certificate and cross-origin settings.
 
+### Quick questions and error references
+
+Say “Hi” to start, or try “Dewulwewa weather” for the latest verified recorded temperature available in each source. These quick requests can run without a model call. Dated observations are shown with their units and observation time. For forecasts, plots, satellite and radar imagery, or downloads, the full agent workflow and independent validation still run.
+
+If the workflow fails, look for the reference from the chat message in the running notebook’s output. The notebook logs the error locally with known credentials removed.
+
 ### Chat threads and memory
 
 Select **New chat** to start a separate conversation. Select a conversation in the **Chats** sidebar to reopen it. Drag the blue rail to the right if the sidebar is closed. The first question supplies its title. Chats and the selected thread are saved in this browser for the current backend and mode.
