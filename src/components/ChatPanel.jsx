@@ -1,5 +1,5 @@
 import React,{useState,useRef} from "react";
-import {sendChatMessage} from "../services/api.js";
+import {apiUrl,backendBase,isVpnMode,sendChatMessage} from "../services/api.js";
 
 function bridgeArtifacts(data) {
   if (!Array.isArray(data?.artifacts)) return [];
@@ -7,10 +7,11 @@ function bridgeArtifacts(data) {
     if (!item || typeof item.name !== "string" || typeof item.url !== "string") return [];
     try {
       const url = new URL(item.url);
-      if (url.origin !== "http://127.0.0.1:9000" ||
+      const configuredOrigin = new URL(backendBase()).origin;
+      if (!isVpnMode() || ![configuredOrigin, "http://127.0.0.1:9000"].includes(url.origin) ||
           !/^\/api\/artifacts\/[a-f0-9]{32}$/.test(url.pathname) ||
           url.username || url.password || url.search || url.hash) return [];
-      return [{name: item.name, url: url.href, kind: item.kind}];
+      return [{name: item.name, url: apiUrl(url.pathname), kind: item.kind}];
     } catch {
       return [];
     }
