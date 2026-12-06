@@ -77,6 +77,7 @@ function bridgeArtifacts(data) {
 // Persist layout preferences independently from the conversation records.
 const MIN_SIDEBAR_WIDTH = 112;
 const MAX_SIDEBAR_WIDTH = 320;
+const SIDEBAR_CLOSE_THRESHOLD = 64;
 const clampSidebarWidth = width =>
   Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, width));
 
@@ -100,6 +101,7 @@ export default function ChatPanel({onSettings, onPlot}) {
   const [storageError, setStorageError] = useState(false);
   const [sidebar, setSidebar] = useState(() => sidebarPreferences(key));
   const drag = useRef(null);
+  const [dragWidth, setDragWidth] = useState(null);
   const [pending, setPending] = useState({});
   const picker = useRef(null);
   const busyThreads = useRef(new Set());
@@ -128,33 +130,61 @@ export default function ChatPanel({onSettings, onPlot}) {
     }
   }, [key, sidebar]);
 
-  function resizeSidebar(width) {
-    setSidebar(current => ({...current, width: clampSidebarWidth(width)}));
+  function sidebarAtWidth(width) {
+    // A release near the left edge closes the drawer. Preserve its
+    // previous open width for keyboard reopening.
+    setSidebar(current => width < SIDEBAR_CLOSE_THRESHOLD
+      ? {...current, open: false}
+      : {open: true, width: clampSidebarWidth(width)});
   }
 
   function beginSidebarDrag(event) {
-    if (event.button !== 0) return;
-    // Pointer capture keeps the drag active even outside the divider.
+    if (!event.isPrimary || event.button !== 0) return;
+    // The rail stays mounted when the drawer closes, so it can capture
+    // the pointer while it opens or closes the same sidebar.
     const currentWidth = event.currentTarget.previousElementSibling.getBoundingClientRect().width;
-    drag.current = {x: event.clientX, width: currentWidth};
+    drag.current = {id: event.pointerId, x: event.clientX, width: currentWidth};
+    setDragWidth(currentWidth);
+    event.currentTarget.focus();
     event.currentTarget.setPointerCapture(event.pointerId);
     event.preventDefault();
   }
 
-  function moveSidebarDrag(event) {
-    if (drag.current) resizeSidebar(drag.current.width + event.clientX - drag.current.x);
+  function widthFromPointer(event) {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return null;
+    return Math.min(MAX_SIDEBAR_WIDTH, Math.max(0, current.width + event.clientX - current.x));
   }
 
-  function stopSidebarDrag() {
+  function moveSidebarDrag(event) {
+    const width = widthFromPointer(event);
+    if (width !== null) setDragWidth(width);
+  }
+
+  function cancelSidebarDrag(event) {
+    if (drag.current?.id !== event.pointerId) return;
     drag.current = null;
+    setDragWidth(null);
+  }
+
+  function finishSidebarDrag(event) {
+    const width = widthFromPointer(event);
+    if (width === null) return;
+    const moved = Math.abs(event.clientX - drag.current.x) >= 3;
+    cancelSidebarDrag(event);
+    if (moved) sidebarAtWidth(width);
   }
 
   function resizeByKeyboard(event) {
-    const steps = {ArrowLeft: sidebar.width - 16, ArrowRight: sidebar.width + 16,
-                   Home: MIN_SIDEBAR_WIDTH, End: MAX_SIDEBAR_WIDTH};
+    const steps = {
+      ArrowLeft: sidebar.open ? sidebar.width - (sidebar.width <= MIN_SIDEBAR_WIDTH ? MIN_SIDEBAR_WIDTH : 16) : 0,
+      ArrowRight: sidebar.open ? sidebar.width + 16 : sidebar.width,
+      Home: 0,
+      End: MAX_SIDEBAR_WIDTH,
+    };
     if (!Object.hasOwn(steps, event.key)) return;
     event.preventDefault();
-    resizeSidebar(steps[event.key]);
+    sidebarAtWidth(steps[event.key]);
   }
 
   function clearComposer() {
@@ -257,22 +287,20 @@ export default function ChatPanel({onSettings, onPlot}) {
       <div className="chat-header-copy"><h2>Weather Assistant</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
-        <button type="button" className="chat-history-toggle" aria-expanded={sidebar.open}
-          aria-controls="weather-chat-history" onClick={() => setSidebar(current => ({...current, open: !current.open}))}>
-          {sidebar.open ? "Hide chats" : "Show chats"}
-        </button>
-        {!sidebar.open && <button type="button" className="chat-history-toggle" onClick={startThread}>New chat</button>}
+        {!sidebar.open && <button type="button" className="chat-history-new-header" onClick={startThread}>New chat</button>}
       </div>
     </header>
     <div className="chat-weather-background"/>
     <div className="chat-weather-overlay"/>
     {/* The sidebar reuses the saved thread state; switching threads never clears history. */}
-    <div className="chat-thread-layout" style={{"--chat-sidebar-width": sidebar.width + "px"}}>
-      <aside id="weather-chat-history" className="chat-history-sidebar" aria-label="Chat history" hidden={!sidebar.open}>
+    <div className="chat-thread-layout" data-dragging={dragWidth !== null}
+      style={{"--chat-sidebar-width": (dragWidth ?? (sidebar.open ? sidebar.width : 0)) + "px"}}>
+      <div className="chat-history-drawer">
+        {sidebar.open || dragWidth > 0 ? (
+        <aside id="weather-chat-history" className="chat-history-sidebar" aria-label="Chat history">
+
         <div className="chat-history-heading">
-          <div className="chat-history-title"><h3>Chats</h3>
-            <button type="button" aria-label="Close chat sidebar" onClick={() => setSidebar(current => ({...current, open: false}))}>×</button>
-          </div>
+          <h3>Chats</h3>
           <button type="button" className="chat-history-new" onClick={startThread}>New chat</button>
         </div>
         <ul className="chat-history-list">
@@ -291,13 +319,22 @@ export default function ChatPanel({onSettings, onPlot}) {
           </button>
         </div>
         {storageError && <p role="status">This browser could not save chat history.</p>}
-      </aside>
-      {sidebar.open && <div className="chat-history-resize" role="separator" tabIndex={0}
-        aria-label="Resize chat sidebar" aria-orientation="vertical" aria-controls="weather-chat-history"
-        aria-valuemin={MIN_SIDEBAR_WIDTH} aria-valuemax={MAX_SIDEBAR_WIDTH} aria-valuenow={sidebar.width}
+        </aside>
+        ) : null}
+      </div>
+      {/* Drag left to close or right to open. The rail stays available at zero width. */}
+      <div className="chat-history-resize" role="separator" tabIndex={0}
+        aria-label="Chat sidebar width. Drag left to close or right to open."
+        aria-orientation="vertical" aria-controls={sidebar.open ? "weather-chat-history" : undefined}
+        aria-valuemin={0} aria-valuemax={MAX_SIDEBAR_WIDTH}
+        aria-valuenow={Math.round(dragWidth ?? (sidebar.open ? sidebar.width : 0))}
+        data-closed={!sidebar.open && !(dragWidth > 0)}
+        title={sidebar.open ? "Drag left to close chats" : "Drag right to open chats"}
         onPointerDown={beginSidebarDrag} onPointerMove={moveSidebarDrag}
-        onPointerUp={stopSidebarDrag} onPointerCancel={stopSidebarDrag}
-        onLostPointerCapture={stopSidebarDrag} onKeyDown={resizeByKeyboard}/>}
+        onPointerUp={finishSidebarDrag} onPointerCancel={cancelSidebarDrag}
+        onLostPointerCapture={cancelSidebarDrag} onKeyDown={resizeByKeyboard}>
+        <span aria-hidden="true">{sidebar.open ? "‹" : "›"}</span>
+      </div>
       <div className="chat-thread-conversation">
         {!sidebar.open && storageError && <p role="status">This browser could not save chat history.</p>}
         <div className="chat-messages">

@@ -35,7 +35,7 @@ export default function App(){
  return <><main className="two-panel-workspace" style={{"--graph-column-width":width+"%"}}>
  <section className="graph-pane">
  {plot ? <div style={{display:"flex",flexDirection:"column",height:"100%"}}>
-  <div><button type="button" onClick={()=>setPlot(null)}>Back to observations</button></div>
+  <div><button className="weather-plot-back" type="button" onClick={()=>setPlot(null)}>Back to observations</button></div>
   {plot.kind==="html"
    ? <iframe title={plot.name} src={plot.url} sandbox="allow-scripts" style={{border:0,width:"100%",flex:1,minHeight:400}}/>
    : <img src={plot.url} alt={plot.name} style={{width:"100%",objectFit:"contain",flex:1,minHeight:0}}/>}
