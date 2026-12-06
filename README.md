@@ -75,3 +75,9 @@ VPN chat sends up to 12 recent user and assistant messages from the selected thr
 Drag the blue rail on the edge of the **Chats** sidebar to resize it. Slide the rail all the way left to close it, or drag it right to reopen it. With the rail focused, press Home to close and Right Arrow to reopen. The browser remembers the layout and conversation history. To erase a conversation from this browser, select it, choose **Delete selected chat**, and confirm. The app opens the most recently updated remaining chat or creates an empty chat if the list is empty.
 
 Chat answers are prepared for weather readers. The bridge formats public replies and filters known private identifiers before sending text to the browser. Generated weather files are delivered through the existing file controls.
+
+### Per-chat Metrics
+
+Open **Metrics** beside **Chat** to see this thread’s token totals and per-agent usage. Expand a request for the orchestrator’s route, review outcomes, and the call timeline with input, output, total, cached and reasoning tokens when reported. Requests without provider usage show a dash. Histories and metrics are stored in this browser for the selected chat.
+
+If **LOD View** is empty, check the local bridge health status. Without an explicit `METEO_KG_QUERY_URL`, the bridge tries the local Fuseki dataset catalog and falls back to common dataset names. It tests read-only query endpoints and can render supported classes or knowledge relationships from the default graph when the expected named graph is empty.
