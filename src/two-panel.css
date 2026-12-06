@@ -121,7 +121,7 @@
 .chat-history-delete:hover,
 .chat-history-delete:focus-visible { background: #214566; }
 
-/* Center the oversized wordmark glyph without clipping it at the heading's baseline. */
+/* Match the infinity glyph’s optical center and weight to the surrounding lettering. */
 .chat-header-copy .meteoopera-wordmark {
   display: flex;
   align-items: center;
@@ -129,10 +129,11 @@
 }
 .meteoopera-infinity {
   flex: 0 0 auto;
-  margin-inline: .035em;
+  margin-inline: .045em;
   color: #a5dfff;
   font-family: "Segoe UI Symbol", "DejaVu Sans", sans-serif;
-  font-size: 2em;
-  font-weight: 700;
+  font-size: 1.4em;
+  font-weight: 500;
   line-height: 1;
+  transform: translateY(-.07em);
 }
