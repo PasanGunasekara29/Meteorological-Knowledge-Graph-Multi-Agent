@@ -12,6 +12,20 @@ function newThread() {
   return {id: crypto.randomUUID(), title: "New chat", messages: [], updatedAt: Date.now()};
 }
 
+// Removing a thread never changes another thread's messages. If the
+// selected thread is removed, reopen the most recently updated one.
+function removeThread(current, threadId, replacement) {
+  const remaining = current.threads.filter(thread => thread.id !== threadId);
+  if (remaining.length === current.threads.length) return current;
+  if (!remaining.length) return {active: replacement.id, threads: [replacement]};
+  if (current.active !== threadId) return {...current, threads: remaining};
+
+  const next = remaining.reduce((newest, thread) =>
+    (thread.updatedAt || 0) > (newest.updatedAt || 0) ? thread : newest
+  );
+  return {active: next.id, threads: remaining};
+}
+
 function loadThreads(key) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) || "null");
@@ -164,6 +178,19 @@ export default function ChatPanel({onSettings, onPlot}) {
     setChat(current => ({active: thread.id, threads: [thread, ...current.threads]}));
   }
 
+  function deleteSelectedThread() {
+    // Confirm before losing the transcript. The persistence effect saves
+    // the updated thread list under the existing browser storage key.
+    if (!selected || !window.confirm('Delete "' + selected.title + '"? This removes its saved messages.')) {
+      return;
+    }
+    const threadId = selected.id;
+    const replacement = newThread();
+    clearComposer();
+    onPlot?.(null);
+    setChat(current => removeThread(current, threadId, replacement));
+  }
+
   function appendMessage(threadId, entry) {
     // Always update the ID captured at send time. A late response must
     // go back to its original chat even if the user switches threads.
@@ -258,6 +285,11 @@ export default function ChatPanel({onSettings, onPlot}) {
             </li>
           ))}
         </ul>
+        <div className="chat-history-footer">
+          <button type="button" className="chat-history-delete" onClick={deleteSelectedThread}>
+            Delete selected chat
+          </button>
+        </div>
         {storageError && <p role="status">This browser could not save chat history.</p>}
       </aside>
       {sidebar.open && <div className="chat-history-resize" role="separator" tabIndex={0}
