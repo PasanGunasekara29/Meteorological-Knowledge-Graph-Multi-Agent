@@ -465,19 +465,6 @@ export default function LODGraph({
           <button
             type="button"
             className={
-              mode === "knowledge"
-                ? "lod-toolbar-button active"
-                : "lod-toolbar-button"
-            }
-            onClick={() =>
-              setMode("knowledge")
-            }
-          >
-            Knowledge
-          </button>
-          <button
-            type="button"
-            className={
               mode === "observations"
                 ? "lod-toolbar-button active"
                 : "lod-toolbar-button"
@@ -537,7 +524,7 @@ export default function LODGraph({
       <div className="lod-status-row">
 
         <span>
-          {mode === "ontology" ? "Ontology Structure" : mode === "knowledge" ? "Knowledge Map · Topics, Assertions & Evidence" : "Observation Graph"}
+          {mode === "ontology" ? "Ontology Structure" : "Observation Graph"}
         </span>
 
         <span>
