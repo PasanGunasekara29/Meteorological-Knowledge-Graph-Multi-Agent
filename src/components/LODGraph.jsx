@@ -247,9 +247,9 @@ function makeGraph(data) {
   };
 }
 
-export default function LODGraph({
-  selectedLocation,
-}) {
+export default function LODGraph({ selectedLocation, theme }) {
+  const light = theme === "light";
+  const selectedNodeColor = light ? "#27659a" : "#ffffff";
   const graphRef =
     useRef(null);
 
@@ -602,7 +602,7 @@ export default function LODGraph({
 
               graphData={data}
 
-              backgroundColor="#061521"
+              backgroundColor={light ? "#f7fafc" : "#061521"}
 
               nodeId="id"
 
@@ -647,7 +647,7 @@ export default function LODGraph({
                   selectedNode?.id ===
                   node.id
                 ) {
-                  return "#ffffff";
+                  return selectedNodeColor;
                 }
 
                 if (
@@ -673,10 +673,10 @@ export default function LODGraph({
 
               linkColor={(link) =>
                 link.predicate === `${OWL}equivalentClass`
-                  ? "#c084fc"
+                  ? (light ? "#7944af" : "#c084fc")
                   : link.predicate === `${RDFS}subClassOf`
-                    ? "#62c98b"
-                    : "#4e829c"
+                    ? (light ? "#2b7853" : "#62c98b")
+                    : (light ? "#54778f" : "#4e829c")
               }
 
               linkWidth={(link) =>
@@ -812,8 +812,7 @@ export default function LODGraph({
                   ctx.fillStyle =
                     "#ffd43b";
                 } else if (selected) {
-                  ctx.fillStyle =
-                    "#ffffff";
+                  ctx.fillStyle = selectedNodeColor;
                 } else if (
                   node.group ===
                   "literal"
@@ -836,8 +835,7 @@ export default function LODGraph({
 
                 ctx.fill();
 
-                ctx.strokeStyle =
-                  "#c7ecff";
+                ctx.strokeStyle = light ? "#39546a" : "#c7ecff";
 
                 ctx.lineWidth =
                   1 / globalScale;
@@ -859,8 +857,7 @@ export default function LODGraph({
                 ctx.textBaseline =
                   "top";
 
-                ctx.fillStyle =
-                  "#d8effc";
+                ctx.fillStyle = light ? "#000" : "#d8effc";
 
                 ctx.fillText(
                   node.name,

@@ -181,7 +181,7 @@ function formatInputDate(date) {
    COMPONENT
    ============================================================ */
 
-function TimeSeriesPanel({ spatialSelection }) {
+function TimeSeriesPanel({ spatialSelection, theme }) {
   const canvasRef = useRef(null);
   const chartRef = useRef(null);
   const customHistoricalRangeRef = useRef(null);
@@ -1370,6 +1370,21 @@ function TimeSeriesPanel({ spatialSelection }) {
       chartRef.current = null;
     }
 
+    const light = theme === "light";
+    const chartPalette = {
+      line: light ? "#1268ac" : "#1da7ff",
+      point: light ? "#1268ac" : "#9be2ff",
+      pointBorder: light ? "#09599e" : "#1588e8",
+      xText: light ? "#000" : "#7fa9c7",
+      yText: light ? "#000" : "#8db7d5",
+      axisTitle: light ? "#000" : "#8fc9e8",
+      grid: light ? "rgba(52, 79, 108, 0.18)" : "rgba(66, 142, 190, 0.12)",
+      tooltip: light ? "#fff" : "rgba(3, 17, 31, 0.96)",
+      tooltipBorder: light ? "#7897b4" : "#208edb",
+      tooltipTitle: light ? "#000" : "#d9f3ff",
+      tooltipText: light ? "#000" : "#9ed9f7",
+    };
+
     if (!chartRef.current) {
       chartRef.current = new Chart(
         canvasRef.current,
@@ -1384,15 +1399,15 @@ function TimeSeriesPanel({ spatialSelection }) {
                 label,
                 data: values,
 
-                borderColor: "#1da7ff",
+                borderColor: chartPalette.line,
 
                 backgroundColor:
                   mode === "risk"
                     ? "rgba(40, 151, 255, 0.62)"
                     : "rgba(29, 167, 255, 0.16)",
 
-                pointBackgroundColor: "#9be2ff",
-                pointBorderColor: "#1588e8",
+                pointBackgroundColor: chartPalette.point,
+                pointBorderColor: chartPalette.pointBorder,
 
                 pointRadius:
                   mode === "risk" ? 0 : 3.5,
@@ -1434,11 +1449,11 @@ function TimeSeriesPanel({ spatialSelection }) {
               },
 
               tooltip: {
-                backgroundColor: "rgba(3, 17, 31, 0.96)",
-                borderColor: "#208edb",
+                backgroundColor: chartPalette.tooltip,
+                borderColor: chartPalette.tooltipBorder,
                 borderWidth: 1,
-                titleColor: "#d9f3ff",
-                bodyColor: "#9ed9f7",
+                titleColor: chartPalette.tooltipTitle,
+                bodyColor: chartPalette.tooltipText,
 
                 callbacks: {
                   label(context) {
@@ -1457,14 +1472,14 @@ function TimeSeriesPanel({ spatialSelection }) {
             scales: {
               x: {
                 ticks: {
-                  color: "#7fa9c7",
+                  color: chartPalette.xText,
                   maxTicksLimit: 8,
                   maxRotation: 35,
                   minRotation: 0,
                 },
 
                 grid: {
-                  color: "rgba(66, 142, 190, 0.12)",
+                  color: chartPalette.grid,
                 },
               },
 
@@ -1474,7 +1489,7 @@ function TimeSeriesPanel({ spatialSelection }) {
                 suggestedMax: ySuggestedMax,
 
                 ticks: {
-                  color: "#8db7d5",
+                  color: chartPalette.yText,
                 },
 
                 title: {
@@ -1482,14 +1497,14 @@ function TimeSeriesPanel({ spatialSelection }) {
                   text: indexMode
                     ? "Index (0-1)"
                     : chartUnit,
-                  color: "#8fc9e8",
+                  color: chartPalette.axisTitle,
                   font: {
                     weight: "normal",
                   },
                 },
 
                 grid: {
-                  color: "rgba(66, 142, 190, 0.12)",
+                  color: chartPalette.grid,
                 },
               },
             },
@@ -1511,6 +1526,21 @@ function TimeSeriesPanel({ spatialSelection }) {
     chart.data.labels = labels;
     dataset.data = values;
     dataset.label = label;
+    dataset.borderColor = chartPalette.line;
+    dataset.pointBackgroundColor = chartPalette.point;
+    dataset.pointBorderColor = chartPalette.pointBorder;
+    const { x, y } = chart.options.scales;
+    x.ticks.color = chartPalette.xText;
+    y.ticks.color = chartPalette.yText;
+    y.title.color = chartPalette.axisTitle;
+    x.grid.color = chartPalette.grid;
+    y.grid.color = chartPalette.grid;
+    Object.assign(chart.options.plugins.tooltip, {
+      backgroundColor: chartPalette.tooltip,
+      borderColor: chartPalette.tooltipBorder,
+      titleColor: chartPalette.tooltipTitle,
+      bodyColor: chartPalette.tooltipText,
+    });
     dataset.fill = mode === "historical";
     dataset.pointRadius = mode === "risk" ? 0 : 3.5;
     dataset.backgroundColor =
@@ -1563,6 +1593,7 @@ function TimeSeriesPanel({ spatialSelection }) {
     selectedVariable,
     chartUnit,
     panelView,
+    theme,
   ]);
 
   /* Destroy exactly once when the component itself unmounts. */
@@ -2929,6 +2960,7 @@ function TimeSeriesPanel({ spatialSelection }) {
           }}
         >
           <LODGraph
+            theme={theme}
             selectedLocation={selectedLocation}
           />
         </section>

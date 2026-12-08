@@ -148,3 +148,146 @@
 .chat-metrics-table th, .chat-metrics-table td { padding: 6px 8px; border-bottom: 1px solid #315d80; text-align: left; white-space: nowrap; }
 .chat-metrics-panel details { margin: 8px 0; }
 .chat-metrics-panel summary { cursor: pointer; }
+
+
+/* The appearance control is available in either palette. */
+.chat-window-controls .theme-toggle {
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 1px solid #496882;
+  border-radius: 6px;
+  background: #122e46;
+  color: #edf5ff;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chat-window-controls .theme-toggle:hover { background: #214b72; }
+.chat-window-controls .theme-toggle:focus-visible {
+  outline: 2px solid #79c9ff;
+  outline-offset: 2px;
+}
+
+/* The original palette remains the default. Scope these colors to Light mode. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --light-text: #000;
+  --light-page: #f1f5fa;
+  --light-panel: #fff;
+  --light-subtle: #f5f8fc;
+  --light-control: #eff5fb;
+  --light-highlight: #d5e8ff;
+  --light-border: #a9bdce;
+  --light-focus: #09599e;
+  background-color: var(--light-page);
+  color: var(--light-text);
+}
+
+/* The legacy components specify colors locally. Inherit the light palette
+   throughout the visible workspace, including native form controls. */
+:root[data-theme="light"] :is(.two-panel-workspace, .settings),
+:root[data-theme="light"] :is(.two-panel-workspace, .settings) * {
+  color: var(--light-text) !important;
+  color-scheme: light !important;
+}
+:root[data-theme="light"] :is(.two-panel-workspace, .settings) a {
+  text-decoration: underline;
+}
+:root[data-theme="light"] :is(.two-panel-workspace, .settings) ::placeholder {
+  color: #303c49 !important;
+  opacity: 1;
+}
+
+:root[data-theme="light"] :is(
+  .two-panel-workspace, .graph-pane, .chat-pane, .chat-weather-background,
+  .chat-messages, .time-series-menu, .chat-thread-conversation, .lod-view-panel
+) {
+  background: var(--light-page) !important;
+  border-color: var(--light-border) !important;
+}
+:root[data-theme="light"] .chat-weather-overlay { background: none !important; }
+
+:root[data-theme="light"] :is(
+  .graph-header, .chat-header, .chart-shell, .graph-summary > div,
+  .analysis-mode-card, .mode-section, .lod-view, .lod-details,
+  .settings, .chat-form, .graph-message, .mode-information-card,
+  .forecast-information-card, .risk-screening-card, .risk-chart-panel,
+  .risk-chart-stack, .risk-chart-stack-header, .chat-metrics-panel
+) {
+  background: var(--light-panel) !important;
+  border-color: var(--light-border) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] :is(
+  .custom-range-panel, .forecast-custom-panel, .custom-index-panel,
+  .chat-history-sidebar, .chat-history-drawer, .chat-metrics-tabs,
+  .chat-history-footer, .lod-toolbar, .lod-status-row, .lod-canvas-area,
+  .lod-detail-row, .lod-message, .lod-zoom-help, .web-files, .notice
+) {
+  background: var(--light-subtle) !important;
+  border-color: var(--light-border) !important;
+  box-shadow: none !important;
+}
+
+:root[data-theme="light"] :is(.two-panel-workspace, .settings)
+:is(button, select, textarea, input:not([type="file"]), option) {
+  background: var(--light-control) !important;
+  border-color: var(--light-border) !important;
+  box-shadow: none !important;
+  accent-color: var(--light-focus);
+}
+:root[data-theme="light"] :is(.two-panel-workspace, .settings)
+:is(button:hover:not(:disabled), button.active, button[aria-pressed="true"], button[aria-current="true"]) {
+  background: var(--light-highlight) !important;
+  border-color: var(--light-focus) !important;
+}
+:root[data-theme="light"] :is(.two-panel-workspace, .settings)
+:is(button, a, input, select, textarea, [role="separator"]):focus-visible {
+  outline: 2px solid var(--light-focus) !important;
+  outline-offset: 2px;
+}
+
+:root[data-theme="light"] :is(
+  .two-panel-splitter, .ts-panel-root .chart-controls-divider, .chat-history-resize
+) {
+  background: #dce8f4 !important;
+  border-color: var(--light-border) !important;
+  box-shadow: none !important;
+}
+:root[data-theme="light"] :is(
+  .two-panel-splitter, .ts-panel-root .chart-controls-divider, .chat-history-resize
+):hover {
+  background: #bed6ee !important;
+}
+
+:root[data-theme="light"] .assistant-message .message-content {
+  background: var(--light-panel) !important;
+  border-color: var(--light-border) !important;
+}
+:root[data-theme="light"] .user-message .message-content {
+  background: var(--light-highlight) !important;
+  border-color: #89afd2 !important;
+}
+:root[data-theme="light"] :is(.error-message .message-content, .status-error, .lod-error) {
+  background: #ffe7e8 !important;
+  border-color: #c98286 !important;
+}
+:root[data-theme="light"] .status-connected {
+  background: #dff5e9 !important;
+  border-color: #77a68d !important;
+}
+:root[data-theme="light"] .status-loading {
+  background: #fff1d2 !important;
+  border-color: #c5a96c !important;
+}
+:root[data-theme="light"] .chat-metrics-table :is(th, td) {
+  border-color: var(--light-border);
+}
+
+/* The graph library mounts the hover tooltip outside the React panel. */
+:root[data-theme="light"] :is(.scene-tooltip, .graph-tooltip) {
+  background: var(--light-panel) !important;
+  color: var(--light-text) !important;
+  border: 1px solid var(--light-border);
+}
