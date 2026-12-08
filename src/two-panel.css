@@ -200,7 +200,8 @@
 
 :root[data-theme="light"] :is(
   .two-panel-workspace, .graph-pane, .chat-pane, .chat-weather-background,
-  .chat-messages, .time-series-menu, .chat-thread-conversation, .lod-view-panel
+  .chat-messages, .time-series-menu, .chat-thread-conversation, .lod-view-panel,
+  .graph-summary, .weather-mode-tabs, .analysis-mode-heading
 ) {
   background: var(--light-page) !important;
   border-color: var(--light-border) !important;
@@ -223,7 +224,7 @@
   .custom-range-panel, .forecast-custom-panel, .custom-index-panel,
   .chat-history-sidebar, .chat-history-drawer, .chat-metrics-tabs,
   .chat-history-footer, .lod-toolbar, .lod-status-row, .lod-canvas-area,
-  .lod-detail-row, .lod-message, .lod-zoom-help, .web-files, .notice
+  .lod-detail-row, .lod-message, .lod-zoom-help, .web-files, .notice, .mode-description
 ) {
   background: var(--light-subtle) !important;
   border-color: var(--light-border) !important;
@@ -290,4 +291,12 @@
   background: var(--light-panel) !important;
   color: var(--light-text) !important;
   border: 1px solid var(--light-border);
+}
+
+:root[data-theme="light"] .chart-empty-state {
+  background: transparent !important;
+}
+:root[data-theme="light"] .time-series-menu {
+  box-shadow: none !important;
+  scrollbar-color: #8caac5 var(--light-page);
 }
