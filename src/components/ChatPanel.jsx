@@ -151,7 +151,7 @@ function ChatMetricsView({messages}) {
   </>;
 }
 
-export default function ChatPanel({onSettings, onPlot}) {
+export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
   const [key] = useState(storageKey);
   const [chat, setChat] = useState(() => loadThreads(key));
   const [input, setInput] = useState("");
@@ -352,6 +352,9 @@ export default function ChatPanel({onSettings, onPlot}) {
     <header className="chat-header">
       <div className="chat-header-copy"><h2 className="meteoopera-wordmark" aria-label="Meteoopera Lite">Mete<span className="meteoopera-infinity" aria-hidden="true">∞</span>pera Lite</h2><p>Weather research and multi-agent analysis</p></div>
       <div className="chat-window-controls">
+        <button type="button" className="theme-toggle" onClick={onToggleTheme}>
+          {theme === "light" ? "Dark mode" : "Light mode"}
+        </button>
         <button type="button" className="chat-window-button" title="Connection settings" onClick={onSettings}>?</button>
         {!sidebar.open && <button type="button" className="chat-history-new-header" onClick={startThread}>New chat</button>}
       </div>
