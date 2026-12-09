@@ -108,46 +108,118 @@ function sidebarPreferences(key) {
   }
 }
 
-// Saved replies carry only aggregate usage, with no tool arguments or prompts.
-const METRIC_FIELDS = ["model_calls", "tool_calls", "errors", "input_tokens", "output_tokens", "token_reports", "model_ms", "tool_ms"];
+// Reports stay attached to the assistant turn in the current chat.
+const METRIC_FIELDS = [
+  "model_calls", "tool_calls", "cached_tool_calls", "errors", "input_tokens",
+  "output_tokens", "total_tokens", "token_reports", "estimated_calls",
+  "estimated_input_tokens", "estimated_output_tokens", "cached_input_tokens",
+  "reasoning_tokens", "model_ms", "tool_ms",
+];
+
+function metricAgent(label) {
+  // Older notebooks recorded General answer's tools under a separate Web label.
+  return label === "Web" ? "General answer" : label;
+}
 
 function summarizeUsage(reports) {
   const roles = new Map();
+  const rowFor = name => {
+    const role = metricAgent(name);
+    if (!roles.has(role)) roles.set(role, Object.fromEntries(METRIC_FIELDS.map(field => [field, 0])));
+    return roles.get(role);
+  };
   for (const report of reports) {
-    for (const [role, row] of Object.entries(report.agents || {})) {
-      const total = roles.get(role) || Object.fromEntries(METRIC_FIELDS.map(field => [field, 0]));
-      for (const field of METRIC_FIELDS) total[field] += Number(row[field]) || 0;
-      roles.set(role, total);
+    for (const [name, row] of Object.entries(report.agents || {})) {
+      const total = rowFor(name);
+      for (const field of METRIC_FIELDS) {
+        const fallback = field === "total_tokens" ? (Number(row.input_tokens) || 0) + (Number(row.output_tokens) || 0) : 0;
+        total[field] += Number(row[field] ?? fallback) || 0;
+      }
+    }
+    if (!(report.version >= 2) && Array.isArray(report.calls)) {
+      for (const call of report.calls) {
+        if (call.status === "cached" && call.agent) rowFor(call.agent).cached_tool_calls += 1;
+      }
     }
   }
   return [...roles];
 }
 
+const metricNumber = value => Number(value ?? 0).toLocaleString();
+const metricToken = value => value == null ? "—" : metricNumber(value);
+
+function metricTime(value, measured = true) {
+  if (!measured || value == null || !Number.isFinite(Number(value))) return "—";
+  const time = Number(value);
+  return time < 1 ? "<1 ms" : time.toLocaleString(undefined, {maximumFractionDigits: 2}) + " ms";
+}
+
+const METRIC_ROUTE_LABELS = {
+  data: "Data lookup", visualization: "Visualization", both: "Data lookup → visualization",
+  clarify: "Clarifying question", greeting: "Greeting", clarify_weather: "Clarifying question",
+  weather_coverage: "Location coverage", coverage: "Location coverage", current_time: "Clock lookup",
+  latest_temperature: "Latest recorded temperature", records: "Weather records lookup",
+  records_fast: "Weather records lookup", plot_fast: "Weather chart", general: "General question",
+  workflow: "Routing attempted",
+};
+
 function ChatMetricsView({messages}) {
   const reports = messages.map(message => message.metrics).filter(Boolean);
   if (!reports.length) return <p>No usage has been recorded for this chat yet.</p>;
   const roles = summarizeUsage(reports);
-  const number = value => Number(value || 0).toLocaleString();
-  function table(entries) {
+  const total = field => roles.reduce((sum, [, row]) => sum + row[field], 0);
+  const reported = total("token_reports");
+
+  function callsTable(calls) {
     return <div className="chat-metrics-table"><table>
-      <thead><tr><th>Agent</th><th>Model calls</th><th>Tool calls</th><th>Errors</th><th>Input tokens</th><th>Output tokens</th><th>Tokens reported</th><th>Model time</th><th>Tool time</th></tr></thead>
-      <tbody>{entries.map(([role, row]) => <tr key={role}><th scope="row">{role}</th>
-        <td>{number(row.model_calls)}</td><td>{number(row.tool_calls)}</td><td>{number(row.errors)}</td>
-        <td>{row.token_reports ? number(row.input_tokens) : "—"}</td>
-        <td>{row.token_reports ? number(row.output_tokens) : "—"}</td>
-        <td>{number(row.token_reports)} / {number(row.model_calls)}</td>
-        <td>{number(row.model_ms)} ms</td><td>{number(row.tool_ms)} ms</td>
+      <thead><tr><th>Agent</th><th>Call</th><th>Status</th><th>Start</th><th>Duration</th><th>Input</th><th>Output</th><th>Total</th><th>Cached input</th><th>Reasoning</th></tr></thead>
+      <tbody>{calls.map((call, index) => <tr key={index}>
+        <th scope="row">{metricAgent(call.agent)}</th>
+        <td>{call.kind}{call.label ? " · " + call.label : ""}</td><td>{call.status}</td>
+        <td>{metricTime(call.start_ms)}</td><td>{metricTime(call.duration_ms, call.status !== "cached")}</td>
+        <td>{call.estimated ? "≈" + metricToken(call.estimated_input_tokens) : metricToken(call.input_tokens)}</td>
+        <td>{call.estimated ? "≈" + metricToken(call.estimated_output_tokens) : metricToken(call.output_tokens)}</td>
+        <td>{metricToken(call.total_tokens)}</td><td>{metricToken(call.cached_input_tokens)}</td><td>{metricToken(call.reasoning_tokens)}</td>
       </tr>)}</tbody>
     </table></div>;
   }
+
+  function table(entries) {
+    return <div className="chat-metrics-table"><table>
+      <thead><tr>
+        <th>Agent</th><th>Model calls</th><th>Tool runs</th><th>Tool cache hits</th><th>Errors</th>
+        <th>Input tokens</th><th>Output tokens</th><th>Total tokens</th><th>Model usage reports</th>
+        <th>Model time</th><th>Tool time</th>
+      </tr></thead>
+      <tbody>{entries.map(([role, row]) => <tr key={role}><th scope="row">{role}</th>
+        <td>{metricNumber(row.model_calls)}</td><td>{metricNumber(row.tool_calls)}</td>
+        <td>{metricNumber(row.cached_tool_calls)}</td><td>{metricNumber(row.errors)}</td>
+        <td>{row.token_reports ? metricNumber(row.input_tokens) : "—"}</td>
+        <td>{row.token_reports ? metricNumber(row.output_tokens) : "—"}</td>
+        <td>{row.token_reports ? metricNumber(row.total_tokens) : "—"}</td>
+        <td>{row.model_calls ? metricNumber(row.token_reports) + " of " + metricNumber(row.model_calls) : "—"}</td>
+        <td>{metricTime(row.model_ms, row.model_calls > 0)}</td>
+        <td>{metricTime(row.tool_ms, row.tool_calls > 0)}</td>
+      </tr>)}</tbody>
+    </table></div>;
+  }
+
   return <>
-    <p>{number(reports.length)} recorded requests in this chat</p>
-    {roles.length ? table(roles) : <p>Only local replies recorded so far. They use no model tokens.</p>}
-    <p>Token totals reflect provider-reported usage. Parallel calls can overlap in time.</p>
-    {reports.map((report, index) => <details key={index}>
-      <summary>Request {index + 1} · {report.outcome} · {number(report.elapsed_ms)} ms</summary>
-      {Object.keys(report.agents || {}).length ? table(summarizeUsage([report])) : <p>No agent calls recorded.</p>}
-    </details>)}
+    <p>{metricNumber(reports.length)} recorded requests in this chat</p>
+    {reported > 0 && <p><strong>Reported tokens</strong> {metricNumber(total("input_tokens"))} input · {metricNumber(total("output_tokens"))} output · {metricNumber(total("total_tokens"))} total</p>}
+    {total("estimated_calls") > 0 && <p><strong>Estimated usage</strong> {metricNumber(total("estimated_input_tokens"))} input · {metricNumber(total("estimated_output_tokens"))} output across {metricNumber(total("estimated_calls"))} model calls</p>}
+    {roles.length ? table(roles) : <p>No agent calls recorded for these replies.</p>}
+    <p>Only model calls use tokens. Tool runs and cache hits are counted separately. Parallel calls can overlap in time.</p>
+    {reports.map((report, index) => {
+      const reportRoles = summarizeUsage([report]);
+      return <details key={index}>
+        <summary>Request {index + 1} · {report.outcome} · {metricTime(report.elapsed_ms)}</summary>
+        {report.route && <p><strong>Route</strong> {METRIC_ROUTE_LABELS[report.route] || report.route.replaceAll("_", " ")}</p>}
+        {report.validation?.length > 0 && <p><strong>Review</strong> {report.validation.join(" → ")}</p>}
+        {reportRoles.length ? table(reportRoles) : <p>No agent calls recorded.</p>}
+        {Array.isArray(report.calls) && report.calls.length > 0 && <><h4>Call timeline</h4>{callsTable(report.calls)}</>}
+      </details>;
+    })}
   </>;
 }
 
