@@ -140,10 +140,6 @@ const MODES = [
     key: "extreme",
     label: "Extreme Weather",
   },
-  {
-    key: "risk",
-    label: "Risk",
-  },
 ];
 
 /* ============================================================
@@ -225,9 +221,6 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
     useState("next_12_hours");
 
   const [extremeRange, setExtremeRange] =
-    useState("next_12_hours");
-
-  const [riskRange, setRiskRange] =
     useState("next_12_hours");
 
   const [panelView, setPanelView] =
@@ -1155,16 +1148,10 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
       loadForecast(12);
       return;
     }
-
-    if (
-      nextMode === "risk"
-    ) {
-      loadForecast(12);
-    }
   }
 
   /* ============================================================
-     EXTREME / RISK DATA
+     EXTREME WEATHER DATA
      ============================================================ */
 
   const numericValues = useMemo(
@@ -1220,67 +1207,11 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
     numericValues,
   ]);
 
-  const riskRows = useMemo(() => {
-    if (!numericValues.length) {
-      return [];
-    }
-
-    const mean =
-      numericValues.reduce(
-        (sum, value) =>
-          sum + value,
-        0
-      ) /
-      numericValues.length;
-
-    const deviations =
-      numericValues.map(
-        (value) =>
-          Math.abs(
-            value - mean
-          )
-      );
-
-    const maximumDeviation =
-      Math.max(
-        ...deviations
-      );
-
-    return rows.map((row) => {
-      const value =
-        Number(row.value);
-
-      const score =
-        maximumDeviation === 0
-          ? 0
-          : Math.abs(
-              value - mean
-            ) /
-            maximumDeviation;
-
-      return {
-        time: row.time,
-        value: Math.max(
-          0,
-          Math.min(1, score)
-        ),
-      };
-    });
-  }, [
-    rows,
-    numericValues,
-  ]);
-
   /* ============================================================
      CHART DATA
      ============================================================ */
 
-  const chartRows =
-    mode === "extreme"
-      ? extremeRows
-      : mode === "risk"
-        ? riskRows
-        : rows;
+  const chartRows = mode === "extreme" ? extremeRows : rows;
 
   /* ============================================================
      CHART
@@ -1314,8 +1245,7 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
       Number(row.value)
     );
 
-    const indexMode =
-      mode === "extreme" || mode === "risk";
+    const indexMode = mode === "extreme";
 
     const finiteValues = values.filter(Number.isFinite);
     const dataMin = finiteValues.length
@@ -1335,9 +1265,6 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
       ? 1
       : dataMax + axisPadding;
 
-    const chartType =
-      mode === "risk" ? "bar" : "line";
-
     let label =
       `${selectedVariable.label} (${chartUnit})`;
 
@@ -1351,23 +1278,6 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
 
     if (mode === "extreme") {
       label = "Extreme weather index";
-    }
-
-    if (mode === "risk") {
-      label = "Risk screening index";
-    }
-
-    /*
-     * A mode change can switch line <-> bar. That is a structural
-     * change, so recreate the chart only in that case. Normal data
-     * updates never destroy the existing chart.
-     */
-    if (
-      chartRef.current &&
-      chartRef.current.config.type !== chartType
-    ) {
-      chartRef.current.destroy();
-      chartRef.current = null;
     }
 
     const light = theme === "light";
@@ -1389,7 +1299,7 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
       chartRef.current = new Chart(
         canvasRef.current,
         {
-          type: chartType,
+          type: "line",
 
           data: {
             labels,
@@ -1401,16 +1311,12 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
 
                 borderColor: chartPalette.line,
 
-                backgroundColor:
-                  mode === "risk"
-                    ? "rgba(40, 151, 255, 0.62)"
-                    : "rgba(29, 167, 255, 0.16)",
+                backgroundColor: "rgba(29, 167, 255, 0.16)",
 
                 pointBackgroundColor: chartPalette.point,
                 pointBorderColor: chartPalette.pointBorder,
 
-                pointRadius:
-                  mode === "risk" ? 0 : 3.5,
+                pointRadius: 3.5,
 
                 pointHoverRadius: 6,
                 borderWidth: 2.5,
@@ -1542,11 +1448,6 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
       bodyColor: chartPalette.tooltipText,
     });
     dataset.fill = mode === "historical";
-    dataset.pointRadius = mode === "risk" ? 0 : 3.5;
-    dataset.backgroundColor =
-      mode === "risk"
-        ? "rgba(40, 151, 255, 0.62)"
-        : "rgba(29, 167, 255, 0.16)";
 
     const finiteChartValues = values.filter(Number.isFinite);
     const chartMin = finiteChartValues.length
@@ -2682,222 +2583,6 @@ function TimeSeriesPanel({ spatialSelection, theme }) {
                     24 * 7
                   );
                 }}
-              >
-                Next 7 days
-              </button>
-
-            </div>
-
-            <div className="custom-range-panel show">
-
-              <h4>
-                Custom time
-              </h4>
-
-              <input
-                type="datetime-local"
-                value={customStart}
-                onChange={(event) =>
-                  setCustomStart(
-                    event.target.value
-                  )
-                }
-              />
-
-              <input
-                type="datetime-local"
-                value={customEnd}
-                onChange={(event) =>
-                  setCustomEnd(
-                    event.target.value
-                  )
-                }
-              />
-
-              <button
-                className="load-range-button"
-                onClick={
-                  handleCustomRange
-                }
-              >
-                Load custom range
-              </button>
-
-            </div>
-
-          </section>
-        )}
-
-        {/* ======================================================
-            RISK
-            ====================================================== */}
-
-        {mode === "risk" && (
-          <section className="mode-section">
-
-            <h3>
-              Risk
-            </h3>
-
-            <p className="mode-description">
-              Screening view combining
-              historical observations and
-              upcoming forecast conditions.
-            </p>
-
-            <label>
-              Variable
-            </label>
-
-            <select
-              value={variable}
-              onChange={(event) =>
-                setVariable(
-                  event.target.value
-                )
-              }
-            >
-              {VARIABLES.map(
-                (item) => (
-                  <option
-                    key={item.value}
-                    value={item.value}
-                  >
-                    {item.label} ({item.unit})
-                  </option>
-                )
-              )}
-            </select>
-
-            <label>
-              Location
-            </label>
-
-            <select
-              value={location}
-              onChange={(event) =>
-                setLocation(
-                  event.target.value
-                )
-              }
-            >
-              {locations.map(
-                (item) => (
-                  <option
-                    key={
-                      item.location_code
-                    }
-                    value={
-                      item.location_code
-                    }
-                  >
-                    {item.location_name}
-                  </option>
-                )
-              )}
-            </select>
-
-            <div className="range-group-title">
-              Historical
-            </div>
-
-            <div className="range-button-grid">
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadHistoricalRange(
-                    HISTORICAL_RANGES[0]
-                  )
-                }
-              >
-                Last hour
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadHistoricalRange(
-                    HISTORICAL_RANGES[1]
-                  )
-                }
-              >
-                Last day
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadHistoricalRange(
-                    HISTORICAL_RANGES[2]
-                  )
-                }
-              >
-                Last week
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadHistoricalRange(
-                    HISTORICAL_RANGES[3]
-                  )
-                }
-              >
-                Last month
-              </button>
-
-            </div>
-
-            <div className="range-group-title">
-              Forecast
-            </div>
-
-            <div className="range-button-grid">
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadForecast(1)
-                }
-              >
-                Next hour
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadForecast(6)
-                }
-              >
-                Next 6 hours
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadForecast(12)
-                }
-              >
-                Next 12 hours
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadForecast(24)
-                }
-              >
-                Next day
-              </button>
-
-              <button
-                className="range-button"
-                onClick={() =>
-                  loadForecast(
-                    24 * 7
-                  )
-                }
               >
                 Next 7 days
               </button>

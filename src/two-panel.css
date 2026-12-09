@@ -300,3 +300,17 @@
   box-shadow: none !important;
   scrollbar-color: #8caac5 var(--light-page);
 }
+
+/* Keep all three analysis modes aligned when the graph pane is resized. */
+.analysis-mode-card .weather-mode-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+.analysis-mode-card .weather-mode-tab {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  line-height: 1.25;
+}
