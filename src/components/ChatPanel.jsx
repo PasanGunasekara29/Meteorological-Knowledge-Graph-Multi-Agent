@@ -223,11 +223,80 @@ function ChatMetricsView({messages}) {
   </>;
 }
 
+// The bridge assigns a random filename to each explanation. Keep ordinary
+// plots and exports in Chat even when they also contain HTML.
+function isExplanation(file) {
+  return file?.kind === "html" && /^attention_[a-f0-9]{32}\.html$/.test(file.name);
+}
+
+// Pair turns by position, never by text. Two identical questions may have
+// different answers and a missing reply must not shift subsequent reports.
+function questionTurns(messages) {
+  const turns = [];
+  messages.forEach((message, index) => {
+    if (message.role === "user") {
+      const next = messages[index + 1];
+      turns.push({index, question: message.text,
+        reply: ["assistant","error"].includes(next?.role) ? next : null});
+    }
+  });
+  return turns;
+}
+
+function ExplanationView({messages, selectedIndex, select, busy}) {
+  const turns = questionTurns(messages);
+  const turn = turns.find(t => t.index === selectedIndex) || turns[turns.length - 1];
+  if (!turn) return <section className="chat-metrics-panel">Ask a question in Chat to see how it was answered.</section>;
+  const {reply, question} = turn;
+  const metrics = reply?.metrics || {};
+  const trace = metrics.explainability;
+  const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
+  // Recheck saved URLs before loading a script-enabled, isolated document.
+  const report = bridgeArtifacts(reply).find(isExplanation);
+  const scored = trace?.status === "surrogate attention scored";
+  const status = !reply ? (busy && turn === turns.at(-1) ? "Waiting for the answer…" : "No reply was saved.")
+    : reply.role === "error" ? "Request failed. Only completed steps may be available."
+    : metrics.outcome === "local reply" ? "Answered locally. No agents were called."
+    : scored ? "GPT-2 surrogate attention available"
+    : trace?.status === "not requested" ? "Attention reporting was disabled."
+    : trace || calls.length ? "Execution trace only" : "No trace was saved for this answer.";
+  return <section className="chat-metrics-panel" aria-label="Explainability for this chat" style={{overflowWrap:"anywhere"}}>
+    <label>Question · {turns.indexOf(turn)+1} of {turns.length}
+      <select style={{display:"block",width:"100%",padding:9,marginTop:6,borderRadius:6,font:"inherit",background:"Canvas",colorScheme:document.documentElement.dataset.theme==="light"?"light":"dark",color:"CanvasText"}}
+        value={turn.index} onChange={event => select(Number(event.target.value))}>
+        {turns.map((t,i) => <option key={t.index} value={t.index}>{i+1}. {t.question}</option>)}
+      </select>
+    </label>
+    <div key={turn.index}>
+      <h3>{question}</h3>
+      {reply && <details><summary>View answer</summary><p style={{whiteSpace:"pre-wrap"}}>{displayMessage(reply)}</p></details>}
+      <p role="status"><strong>{status}</strong></p>
+      {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
+      {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
+      {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
+      {calls.length > 0 && <details open={!report}><summary>Execution timeline ({calls.length})</summary>
+        <ol style={{paddingLeft:26}}>{calls.map((call,i) => <li key={i} style={{borderLeft:"3px solid "+(call.status==="failed"?"#e47767":"#369adb"),padding:"6px 10px",marginBottom:6}}>
+          <strong>{call.agent}</strong> · {call.kind}
+          <div>{call.status} {Number.isFinite(call.duration_ms) && " · "+call.duration_ms+" ms"}</div>
+        </li>)}</ol>
+      </details>}
+      {report && <>
+        <h3>Observed handoffs {scored && "and attention estimates"}</h3>
+        {scored && <p>GPT-2 estimated relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
+        <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full report ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
+        <iframe title="Question explainability report" sandbox="allow-scripts" referrerPolicy="no-referrer"
+          src={report.url} style={{width:"100%",height:"65vh",border:0,borderRadius:8,background:"white"}}/>
+      </>}
+    </div>
+  </section>;
+}
+
 export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
   const [key] = useState(storageKey);
   const [chat, setChat] = useState(() => loadThreads(key));
   const [input, setInput] = useState("");
   const [files, setFiles] = useState([]);
+  const [focusTurn, setFocusTurn] = useState(null);
   const [conversationView, setConversationView] = useState("chat");
   const [storageError, setStorageError] = useState(false);
   const [sidebar, setSidebar] = useState(() => sidebarPreferences(key));
@@ -331,6 +400,7 @@ export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
   }
 
   function startThread() {
+    setConversationView("chat");
     // A new chat starts with no prior messages. Existing chats stay in
     // the chooser so a user can return to them later.
     const thread = newThread();
@@ -477,11 +547,19 @@ export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
         <span aria-hidden="true">{sidebar.open ? "‹" : "›"}</span>
       </div>
       <div className="chat-thread-conversation">
-        <nav className="chat-metrics-tabs" aria-label="Conversation view">
+        <nav className="chat-metrics-tabs" style={{flexWrap:"wrap"}} aria-label="Conversation view">
           <button type="button" aria-pressed={conversationView === "chat"} onClick={() => setConversationView("chat")}>Chat</button>
           <button type="button" aria-pressed={conversationView === "metrics"} onClick={() => setConversationView("metrics")}>Metrics</button>
+          <button type="button" aria-pressed={conversationView === "explain"} onClick={() => {
+            setFocusTurn(null);
+            setConversationView("explain");
+          }}>Explainability</button>
         </nav>
-        {conversationView === "metrics" ? <section className="chat-metrics-panel" aria-label="Metrics for this chat">
+        {conversationView === "explain" ?
+          <ExplanationView key={selected.id} messages={selected.messages} busy={busy}
+            selectedIndex={focusTurn?.id === selected.id ? focusTurn.index : null}
+            select={index => setFocusTurn({id:selected.id,index})}/> :
+          conversationView === "metrics" ? <section className="chat-metrics-panel" aria-label="Metrics for this chat">
           <ChatMetricsView messages={selected.messages}/>
         </section> : <>
         {!sidebar.open && storageError && <p role="status">This browser could not save chat history.</p>}
@@ -490,8 +568,11 @@ export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
           {selected.messages.map((message, index) => <div key={index} className={"message " + message.role + "-message"}>
             <div className="message-label">{message.role === "user" ? "You" : "Mete∞pera Lite"}</div>
             <div className="message-content">{displayMessage(message)}</div>
-            {message.artifacts?.length > 0 && <ul aria-label="Files from this request">
-              {message.artifacts.map(artifact => <li key={artifact.url}>
+            {message.role !== "user" && selected.messages[index-1]?.role === "user" &&
+              <button type="button" style={{color:"inherit",background:"transparent",border:"1px solid currentColor",borderRadius:5,padding:"4px 9px",marginTop:6,cursor:"pointer"}}
+                onClick={() => {setFocusTurn({id:selected.id,index:index-1});setConversationView("explain");}}>Explain this answer</button>}
+            {message.artifacts?.some(file => !isExplanation(file)) && <ul aria-label="Files from this request">
+              {message.artifacts.filter(file => !isExplanation(file)).map(artifact => <li key={artifact.url}>
                 {(artifact.kind === "html" || artifact.kind === "png") && onPlot &&
                   <button type="button" onClick={() => onPlot(artifact)}>Show in graph</button>}{" "}
                 <a href={artifact.url} target="_blank" rel="noopener noreferrer">{artifact.name}</a>
