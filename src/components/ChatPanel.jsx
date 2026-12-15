@@ -253,10 +253,13 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
   const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
   // Recheck saved URLs before loading a script-enabled, isolated document.
   const report = bridgeArtifacts(reply).find(isExplanation);
+  const handoffs = Array.isArray(trace?.handoffs) ? trace.handoffs : [];
+  const deferred = trace?.status === "execution trace only: Preparing attention charts";
   const scored = trace?.status === "surrogate attention scored";
   const status = !reply ? (busy && turn === turns.at(-1) ? "Waiting for the answer…" : "No reply was saved.")
     : reply.role === "error" ? "Request failed. Only completed steps may be available."
     : metrics.outcome === "local reply" ? "Answered locally. No agents were called."
+    : deferred ? "Execution recorded · Open the full report for the latest chart status."
     : scored ? "GPT-2 surrogate attention available"
     : trace?.status === "not requested" ? "Attention reporting was disabled."
     : trace || calls.length ? "Execution trace only" : "No trace was saved for this answer.";
@@ -274,7 +277,14 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
-      {calls.length > 0 && <details open={!report}><summary>Execution timeline ({calls.length})</summary>
+      {handoffs.length > 0 && <details open>
+        <summary>Observed handoffs ({handoffs.length})</summary>
+        <ol style={{paddingLeft:24}}>{handoffs.map((edge,i) =>
+          <li key={i} style={{margin:"8px 0",padding:"6px 10px",borderLeft:"3px solid #369adb"}}>
+            {edge.source} <small>({edge.from})</small> → <strong>{edge.target}</strong> <small>({edge.to})</small>
+          </li>)}</ol>
+      </details>}
+      {calls.length > 0 && <details open={!report || !handoffs.length}><summary>Execution timeline ({calls.length})</summary>
         <ol style={{paddingLeft:26}}>{calls.map((call,i) => <li key={i} style={{borderLeft:"3px solid "+(call.status==="failed"?"#e47767":"#369adb"),padding:"6px 10px",marginBottom:6}}>
           <strong>{call.agent}</strong> · {call.kind}
           <div>{call.status} {Number.isFinite(call.duration_ms) && " · "+call.duration_ms+" ms"}</div>
@@ -282,7 +292,7 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       </details>}
       {report && <>
         <h3>Observed handoffs {scored && "and attention estimates"}</h3>
-        {scored && <p>GPT-2 estimated relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
+        {(scored || deferred) && <p>When available, GPT-2 estimates relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
         <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full report ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
         <iframe title="Question explainability report" sandbox="allow-scripts" referrerPolicy="no-referrer"
           src={report.url} style={{width:"100%",height:"65vh",border:0,borderRadius:8,background:"white"}}/>
