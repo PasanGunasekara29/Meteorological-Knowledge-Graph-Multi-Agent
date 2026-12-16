@@ -243,6 +243,58 @@ function questionTurns(messages) {
   return turns;
 }
 
+// Per-turn evidence only: never load shared files from a different request.
+function EvidenceGallery({metrics}) {
+  const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
+  const trace = metrics.explainability || {};
+  const rows = Object.entries(metrics.agents || {});
+  const edges = Array.isArray(trace.handoffs) ? trace.handoffs : [];
+  const tools = calls.filter(c => String(c.kind).toLowerCase() === "tool");
+  const palette = ["#7048e8","#e8590c","#1c7ed6","#2f9e44"];
+  const panel = {border:"1px solid #8885",borderRadius:10,padding:14,minWidth:0};
+  const maxTokens = Math.max(1,...rows.map(([,r]) => Math.max(Number(r.input_tokens)||0,Number(r.output_tokens)||0)));
+  const bar = (v,color,max) => <div style={{height:12,width:Math.min(100,Math.max(0,Number(v)||0)/max*100)+"%",background:color,borderRadius:3}}/>;
+  const hasUsage = rows.some(([,r]) => r.token_reports > 0);
+  return <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,290px),1fr))",gap:12,margin:"16px 0"}}>
+    <section style={panel}>
+      <h3>1. Executed route</h3>
+      <p><strong>Question → {METRIC_ROUTE_LABELS[metrics.route] || metrics.route || "Route not recorded"}</strong></p>
+      {rows.length ? <ul>{rows.map(([name,r]) => <li key={name}>{name} · {r.model_calls||0} model / {r.tool_calls||0} tool calls</li>)}</ul> : <p>No agent execution recorded.</p>}
+      <small>Observed participants, not a claim that every agent was selected optimally.</small>
+    </section>
+    <section style={panel}>
+      <h3>2. Observed agent handoffs</h3>
+      {edges.length ? <ol>{edges.map((e,i)=><li key={i} style={{marginBottom:8}}>{e.source} → {e.target} <small>({e.from} → {e.to})</small></li>)}</ol> : <p>No explicit handoff edges were returned by this backend version.</p>}
+      <small>One-hop links only; no inferred tool-to-answer attention.</small>
+    </section>
+    <section style={panel}>
+      <h3>3. Tool execution</h3>
+      {tools.length ? <ol>{tools.map((t,i)=><li key={i} style={{marginBottom:8}}><strong>{t.agent}</strong> → {t.label || "Tool"} → {t.status || "Unknown"} {Number.isFinite(t.duration_ms) ? "· "+t.duration_ms+" ms" : ""}</li>)}</ol> : <p>No recorded tool calls.</p>}
+      <small>Execution provenance, not model attention.</small>
+    </section>
+    <section style={panel}>
+      <h3>4. Input and output token usage</h3>
+      {hasUsage ? <><p><span style={{color:palette[0]}}>■ Input</span> · <span style={{color:palette[1]}}>■ Output</span></p>
+      {rows.filter(([,r])=>r.token_reports>0).map(([name,r])=><div key={name} style={{marginBottom:12}}><strong>{name}</strong>
+        <div>{bar(r.input_tokens,palette[0],maxTokens)}<small>{metricNumber(r.input_tokens)} input</small></div>
+        <div>{bar(r.output_tokens,palette[1],maxTokens)}<small>{metricNumber(r.output_tokens)} output</small></div>
+        {r.estimated_calls>0 && <small>Partial provider coverage; {r.estimated_calls} estimated calls excluded.</small>}
+      </div>)}</> : <p>No provider-reported token usage.</p>}
+      <small>Token volume is not attribution.</small>
+    </section>
+    <section style={panel}>
+      <h3>5. Selected vs. alternative path</h3>
+      <p>No verified shadow-path comparison is available in the current response schema.</p>
+      <small>Requires separately executed alternatives and comparable outcome scores.</small>
+    </section>
+    <section style={panel}>
+      <h3>6. Ablation sensitivity</h3>
+      <p>No verified ablation comparison is available in the current response schema.</p>
+      <small>Requires controlled reruns with inputs or agents removed. Attention alone is not causal validation.</small>
+    </section>
+  </div>;
+}
+
 function ExplanationView({messages, selectedIndex, select, busy}) {
   const turns = questionTurns(messages);
   const turn = turns.find(t => t.index === selectedIndex) || turns[turns.length - 1];
@@ -277,6 +329,7 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
+      {reply && <EvidenceGallery metrics={metrics}/>}
       {!report && reply?.role === "assistant" && <p>No numerical chart is available for this answer. Deterministic replies and unscored model outputs do not have fabricated attention values.</p>}
       {report && <>
         <h3>Original question attribution by attention pathway</h3>
