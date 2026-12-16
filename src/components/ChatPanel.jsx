@@ -60,17 +60,6 @@ function displayMessage(entry) {
 // service is unreachable. Place-specific and follow-up requests use the agent.
 const WELCOME = "Hi, I’m Mete∞pera Lite! I can help you check the weather, explore forecasts, or look back at past conditions. What would you like to know?";
 
-function quickChatReply(message) {
-  const text = message.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!? ]+$/, "");
-  if (/^(?:hi|hello|hey|good morning|good afternoon|good evening)$/.test(text)) {
-    return WELCOME;
-  }
-  if (/^(?:(?:i (?:ne+d|want|would like) to know|tell me(?: about)?|can you (?:tell me(?: about)?|check)|show me) )?(?:the )?(?:weather|weather forecast|forecast|weather information|weather info)$/.test(text)) {
-    return "Of course. Are you looking for current conditions, a forecast, or past weather? If you have a place in mind, tell me its name.";
-  }
-  return null;
-}
-
 function bridgeArtifacts(data) {
   // Only expose files registered by the configured local bridge.
   if (!Array.isArray(data?.artifacts)) return [];
@@ -462,7 +451,7 @@ function QuestionImageGallery({files,trace,metrics,question}) {
   const items=[
     ["01_decision_tree",<DecisionTreeFallback trace={trace} metrics={metrics} question={question}/>],
     ["08_question_route_attention",<RoutePhraseChart data={trace?.routing_attribution}/>],
-    ["07_question_attribution",trace?.path_attribution?.paths?.length?<AttentionPathChart data={trace.path_attribution}/>:<p>No attributable final-answer path was scored. Deterministic answers and unmatched handoffs do not have measured attention.</p>]
+    ["07_question_attribution",trace?.path_attribution?.paths?.length?<AttentionPathChart data={trace.path_attribution}/>:<p>No attributable final-answer path was scored. {trace?.status || "No scoring status was returned."} Submit a new question with the all-agent backend; unavailable scores are never fabricated.</p>]
   ];
   return <section aria-label="Three question-specific explainability charts">
     {items.map(([k,fallback])=><section key={k} style={xaiPanel}>
@@ -689,15 +678,15 @@ export default function ChatPanel({onSettings, onPlot, theme, onToggleTheme}) {
     });
 
     try {
-      const quickReply = attachments.length ? null : quickChatReply(message);
-      const data = quickReply ?? await sendChatMessage({message, files: attachments, threadId, history});
+      // Every submitted question, including greetings and clock requests, goes through the backend agents.
+      const data = await sendChatMessage({message, files: attachments, threadId, history});
       const answer = typeof data === "string"
         ? data : data.answer || data.response || data.message || JSON.stringify(data);
       appendMessage(threadId, {
         role: "assistant", text: answer,
         memoryText: typeof data?.memory_answer === "string" ? data.memory_answer : answer,
         artifacts: bridgeArtifacts(data),
-        metrics: data?.metrics ?? (quickReply ? {agents: {}, outcome: "local reply", elapsed_ms: Math.round(performance.now() - requestStarted)} : undefined),
+        metrics: data?.metrics,
       });
     } catch (error) {
       appendMessage(threadId, {role: "error",
