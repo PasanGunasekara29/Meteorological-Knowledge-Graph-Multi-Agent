@@ -325,9 +325,10 @@ function AttentionPathChart({data}) {
       {phrases.map((phrase,i)=><React.Fragment key={i}>
         <span style={{textAlign:"right",overflowWrap:"anywhere"}}>{phrase}</span>
         <div role="img" aria-label={String(phrase)+": "+data.paths.map(p=>p.label+" "+percent(p.values[i])).join("; ")}
-          style={{display:"flex",height:27,borderRadius:3,overflow:"hidden",background:"#8881"}}>
-          {data.paths.map((p,j)=><span key={j} title={p.label+" · "+percent(p.values[i])}
-            style={{width:(p.values[i]*100/maximum*100)+"%",background:XAI_PALETTE[j%XAI_PALETTE.length],flexShrink:0}}/>)}
+          style={{height:27,minWidth:0,borderRadius:3,overflow:"hidden",background:"#8881"}}>
+          <svg viewBox="0 0 100 27" preserveAspectRatio="none" style={{display:"block",width:"100%",height:27}} aria-hidden="true">
+            {data.paths.map((p,j)=><rect key={j} x={data.paths.slice(0,j).reduce((n,x)=>n+x.values[i],0)*10000/maximum} y={0} width={p.values[i]*10000/maximum} height={27} fill={XAI_PALETTE[j%XAI_PALETTE.length]}><title>{p.label+" · "+percent(p.values[i])}</title></rect>)}
+          </svg>
         </div>
         <strong style={{fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{percent(totals[i])}</strong>
       </React.Fragment>)}
@@ -339,7 +340,7 @@ function AttentionPathChart({data}) {
     <p style={{textAlign:"center",fontSize:12}}>Share of final traced attention (%)</p>
     <div style={{display:"flex",flexWrap:"wrap",gap:"8px 16px",fontSize:12}}>
       {data.paths.map((p,i)=><span key={i} style={{display:"inline-flex",alignItems:"center",gap:6}}>
-        <span style={{background:XAI_PALETTE[i%XAI_PALETTE.length],width:15,height:10,flexShrink:0}}/>{p.label}
+        <svg viewBox="0 0 15 10" style={{display:"block",width:15,height:10,flexShrink:0}} aria-hidden="true"><rect width="15" height="10" fill={XAI_PALETTE[i%XAI_PALETTE.length]}/></svg>{p.label}
       </span>)}
     </div>
     <p><strong>Reached question: {percent(coverage)}</strong> · Other or unscored endpoints: {percent(Math.max(0,1-coverage))}</p>
@@ -388,83 +389,87 @@ function RoutingAttentionChart({data,status}) {
 
 // Render question-scoped PNGs registered by the trusted bridge. The two
 // numerical charts have a native fallback when temporary files expire.
-function XaiImage({file,chartKey,trace}) {
-  const [failed,setFailed]=useState(false);
-  return <figure style={{margin:0,padding:10,border:"1px solid #8884",borderRadius:10,minWidth:0,gridColumn:["01_decision_tree","07_question_attribution","all_visualizations"].includes(chartKey)?"1 / -1":undefined}}>
-    <figcaption style={{fontWeight:600,marginBottom:8}}>{XAI_IMAGE_TITLES[chartKey]}</figcaption>
-    {!failed ? <img src={file.url} alt={XAI_IMAGE_TITLES[chartKey]} loading="lazy" referrerPolicy="no-referrer"
-       onError={()=>setFailed(true)} style={{display:"block",width:"100%",height:"auto",borderRadius:5,background:"white"}}/>
-       : chartKey==="07_question_attribution"&&trace?.path_attribution ? <AttentionPathChart data={trace.path_attribution}/>
-       : chartKey==="04_selected_vs_shadow"&&trace?.routing_attribution ? <RoutingAttentionChart data={trace.routing_attribution} status={trace.routing_status}/>
-       : <p>Image could not be loaded. The temporary link may have expired. Submit the question again to regenerate it.</p>}
-    {!failed && <p style={{fontSize:12,marginBottom:0}}><a href={file.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full-size PNG ↗</a></p>}
-  </figure>;
-}
-function QuestionImageGallery({files,trace}) {
-  const [combined,setCombined]=useState(false);
-  const byKey=new Map(files.map(f=>[xaiImageKey(f),f]));
-  const order=["01_decision_tree","07_question_attribution","02_agent_input_components","03_tool_execution_flow","04_selected_vs_shadow","08_question_route_attention","05_ablation_sensitivity","06_output_lengths"];
-  const available=order.filter(k=>byKey.has(k));
-  return <section aria-label="Question-specific explainability visualization gallery">
-    <h3>Multi-agent explainability visualizations</h3>
-    <p style={{fontSize:13}}>Observed execution and GPT-2 surrogate attention are separate evidence. Completed read-only shadow runs and actual writer reruns are recorded independently. Other alternatives remain unexecuted.</p>
-    {byKey.has("all_visualizations") && <div style={{display:"flex",gap:8,margin:"12px 0"}}>
-      <button type="button" aria-pressed={!combined} onClick={()=>setCombined(false)}>Individual charts</button>
-      <button type="button" aria-pressed={combined} onClick={()=>setCombined(true)}>All visualizations together</button>
-    </div>}
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:12}}>
-      {(combined?["all_visualizations"]:available).map(k=><XaiImage key={byKey.get(k).url} file={byKey.get(k)} chartKey={k} trace={trace}/>)}
+// Exactly three per-question visualizations. PNGs are preferred; the
+// numerical SVG fallbacks remain usable when registered file links expire.
+function RoutePhraseChart({data}) {
+  const phrases=data?.question_phrases;
+  const options=data?.options;
+  if(!Array.isArray(phrases)||!phrases.length||!Array.isArray(options)||!options.length||
+     !options.every(o=>Array.isArray(o.phrases)&&o.phrases.length===phrases.length&&o.phrases.every(isShare))||
+     !phrases.every((_,i)=>Math.abs(options.reduce((n,o)=>n+o.phrases[i],0)-1)<.00001))
+    return <p>No numerical question-to-route attention was scored for this answer.</p>;
+  return <div style={{minWidth:0}}>
+    <div style={{display:"grid",gridTemplateColumns:"minmax(80px,30%) minmax(90px,1fr)",gap:"10px 8px",alignItems:"center",fontSize:12}}>
+      {phrases.map((phrase,i)=><React.Fragment key={i}>
+        <span style={{textAlign:"right",overflowWrap:"anywhere"}}>{phrase}</span>
+        <svg viewBox="0 0 100 25" preserveAspectRatio="none" role="img"
+          aria-label={String(phrase)+": "+options.map(o=>o.label+" "+percent(o.phrases[i])).join("; ")}
+          style={{display:"block",width:"100%",height:25}}>
+          {options.map((o,j)=><rect key={j} x={options.slice(0,j).reduce((n,x)=>n+x.phrases[i],0)*100} y={0} width={o.phrases[i]*100} height={25} fill={XAI_PALETTE[j%XAI_PALETTE.length]}><title>{o.label+" · "+percent(o.phrases[i])}</title></rect>)}
+        </svg>
+      </React.Fragment>)}
+      <span/><div style={{display:"flex",justifyContent:"space-between",fontSize:11,borderTop:"1px solid #888",paddingTop:5}}>{[0,25,50,75,100].map(x=><span key={x}>{x}</span>)}</div>
     </div>
-    {!byKey.has("07_question_attribution") && trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
-    {!byKey.has("04_selected_vs_shadow") && trace?.routing_attribution && <RoutingAttentionChart data={trace.routing_attribution} status={trace.routing_status}/>}
-    <details style={{margin:"12px 0"}}>
-      <summary>Visualization availability</summary>
-      <ul>{order.filter(k=>!byKey.has(k)).map(k=><li key={k}>{XAI_IMAGE_TITLES[k]}: {trace?.gallery_status?.[k]||"not returned"}</li>)}</ul>
-      {order.every(k=>byKey.has(k))&&<p>All eight individual visualizations were returned.</p>}
-      <p>PNG links expire after one hour. Numerical chart data is retained with the original response.</p>
-    </details>
-  </section>;
+    <p style={{textAlign:"center",fontSize:12}}>Conditional surrogate attention to routing options (%)</p>
+    <div style={{display:"flex",flexWrap:"wrap",gap:"8px 12px",fontSize:12}}>
+      {options.map((o,j)=><span key={o.id||j} style={{display:"inline-flex",gap:5,alignItems:"center"}}>
+        <svg viewBox="0 0 15 10" style={{width:15,height:10,display:"block",flexShrink:0}} aria-hidden="true"><rect width="15" height="10" fill={XAI_PALETTE[j%XAI_PALETTE.length]}/></svg>{o.label}{o.selected?" (selected)":""}
+      </span>)}
+    </div>
+    <small>Each phrase sums to 100% over scored candidate descriptions. These are not production routing probabilities.</small>
+  </div>;
 }
 
-// Numerical research evidence persists with the question even after PNG links expire.
-function ResearchExperiments({trace}) {
+function DecisionTreeFallback({trace,metrics,question}) {
+  const route=trace?.executed_route||metrics.route;
+  if(!route) return <p>No routing decision was recorded for this question.</p>;
+  const options=Array.isArray(trace?.routing_attribution?.options)?trace.routing_attribution.options:[{id:route,label:METRIC_ROUTE_LABELS[route]||route,selected:true}];
+  const selected=options.filter(o=>o.selected), others=options.filter(o=>!o.selected);
+  const box={border:"1px solid #8090a0",borderRadius:6,padding:10,textAlign:"center",fontSize:12};
   const shadows=Array.isArray(trace?.shadow_executions)?trace.shadow_executions:[];
-  const ablations=Array.isArray(trace?.report_ablations)?trace.report_ablations:[];
-  const completed=shadows.filter(row=>row.status==="completed");
-  if(!trace?.research_status && !shadows.length && !ablations.length) return null;
-  const num=v=>isShare(v)?percent(v):"—";
-  const tableStyle={width:"100%",borderCollapse:"collapse",fontSize:12,textAlign:"left"};
-  const cell={padding:"7px 8px",borderBottom:"1px solid #8884",verticalAlign:"top"};
-  return <section style={xaiPanel} aria-label="Actual shadow experiments and ablation">
-    <h3 style={{marginTop:0}}>Path evaluation experiments</h3>
-    <p>Research status: {trace.research_status || "recorded"} · {completed.length} completed alternative workflows · {ablations.filter(a=>a.status==="completed").length} completed writer interventions</p>
-    {shadows.length>0 && <details open>
-      <summary>Selected vs. non-selected paths — actual run results</summary>
-      <p style={{fontSize:12}}>Alternative routes are forced through separate, restricted read-only workflows; they are not used in the published answer. Scores are not calibrated route probabilities or proof of accuracy.</p>
-      <div style={{overflowX:"auto"}}><table style={tableStyle}>
-        <thead><tr>{["Route","Execution","Model / tool calls","Review","Attention reaching question","Output change"].map(h=><th key={h} scope="col" style={cell}>{h}</th>)}</tr></thead>
-        <tbody>
-          <tr><th scope="row" style={cell}>{trace.executed_route || "Actual"} (selected)</th><td style={cell}>Published workflow</td><td style={cell}>See execution metrics</td><td style={cell}>See review above</td><td style={cell}>{num(trace.path_attribution?.coverage)}</td><td style={cell}>Baseline</td></tr>
-          {shadows.map((row,i)=><tr key={row.route||i}>
-            <th scope="row" style={cell}>{row.label||row.route}</th><td style={cell}>{row.status}</td><td style={cell}>{row.model_calls??"—"} / {row.tool_calls??"—"}</td>
-            <td style={cell}>{Array.isArray(row.validation)&&row.validation.length?row.validation.join(" → "):"—"}</td><td style={cell}>{num(row.question_coverage)}</td><td style={cell}>{num(row.output_change)}</td>
-          </tr>)}
-        </tbody>
-      </table></div>
-    </details>}
-    {completed.some(row=>row.path_attribution?.paths?.length) && <details>
-      <summary>Attention distribution for completed shadow workflows</summary>
-      {completed.filter(row=>row.path_attribution?.paths?.length).map(row=><div key={row.route}><h4>{row.label} — shadow, not published</h4><AttentionPathChart data={row.path_attribution}/></div>)}
-    </details>}
-    {ablations.length>0 && <details open>
-      <summary>Report-removal ablation — actual answer-writer reruns</summary>
-      <div style={{overflowX:"auto"}}><table style={tableStyle}>
-        <thead><tr>{["Removed input report","Execution","Original input attention","Output sequence change"].map(h=><th key={h} scope="col" style={cell}>{h}</th>)}</tr></thead>
-        <tbody>{ablations.map((row,i)=><tr key={i}><th scope="row" style={cell}>{String(row.removed||"").replaceAll("_"," ")}</th><td style={cell}>{row.status}</td><td style={cell}>{num(row.input_attention)}</td><td style={cell}>{num(row.output_change)}</td></tr>)}</tbody>
-      </table></div>
-      <p style={{fontSize:12}}>The actual writer is rerun with one report removed and other inputs unchanged. Output change measures token-sequence difference; it is not a correctness score or a full agent-removal experiment.</p>
-    </details>}
-    {!shadows.length&&!ablations.length&&<p>No comparable execution interventions were recorded for this question.</p>}
+  return <div style={{textAlign:"center"}}>
+    <div style={{...box,background:"#dbeafe",color:"#183b60"}}><strong>USER QUESTION</strong><div>{question}</div></div>
+    <div aria-hidden="true">↓</div>
+    <div style={{...box,background:"#fff1c5",color:"#604b14"}}><strong>ROUTING DECISION</strong><div>{trace?.model_route?"Model decision: "+trace.model_route:"Recorded route: "+route}</div></div>
+    <div aria-hidden="true">↓</div>
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,130px),1fr))",gap:8,margin:"8px 0"}}>
+      {[...selected,...others].map((o,i)=><div key={o.id||i} style={{...box,borderStyle:o.selected?"solid":"dashed",background:o.selected?"#c9f0d4":"#ffe5c2",color:"#24352b"}}>
+        <strong>{o.label}</strong><div>{o.selected?"SELECTED":"NOT SELECTED"}</div>
+        {isShare(o.share)&&<div>{percent(o.share)} surrogate</div>}
+        {!o.selected&&<small>{shadows.find(s=>s.route===o.id)?.status||"Not executed"}</small>}
+      </div>)}
+    </div>
+    <div aria-hidden="true">↓ Selected workflow only</div>
+    <div style={{...box,background:"#edf2f7",color:"#243548"}}>{Object.keys(metrics.agents||{}).join(" · ")||"No recorded agent calls"}</div>
+    <div aria-hidden="true">↓</div>
+    <div style={{...box,background:"#b9dcfa",color:"#183b60"}}><strong>PUBLISHED ANSWER</strong><div>Actual selected workflow only</div></div>
+    {!others.length&&<p style={{fontSize:12}}>Non-selected options were not recorded for this answer.</p>}
+  </div>;
+}
+
+function XaiImage({file,chartKey,fallback}) {
+  const [failed,setFailed]=useState(false);
+  return <figure style={{margin:0,minWidth:0}}>
+    {!file||failed ? fallback : <>
+      <img src={file.url} alt={XAI_IMAGE_TITLES[chartKey]} loading="lazy" referrerPolicy="no-referrer"
+        onError={()=>setFailed(true)} style={{display:"block",width:"100%",maxWidth:"100%",height:"auto",borderRadius:5,background:"white"}}/>
+      <p style={{fontSize:12,marginBottom:0}}><a href={file.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full-size PNG ↗</a></p>
+    </>}
+  </figure>;
+}
+function QuestionImageGallery({files,trace,metrics,question}) {
+  const byKey=new Map(files.map(f=>[xaiImageKey(f),f]));
+  const items=[
+    ["01_decision_tree",<DecisionTreeFallback trace={trace} metrics={metrics} question={question}/>],
+    ["08_question_route_attention",<RoutePhraseChart data={trace?.routing_attribution}/>],
+    ["07_question_attribution",trace?.path_attribution?.paths?.length?<AttentionPathChart data={trace.path_attribution}/>:<p>No attributable final-answer path was scored. Deterministic answers and unmatched handoffs do not have measured attention.</p>]
+  ];
+  return <section aria-label="Three question-specific explainability charts">
+    {items.map(([k,fallback])=><section key={k} style={xaiPanel}>
+      <h3 style={{marginTop:0}}>{XAI_IMAGE_TITLES[k]}</h3>
+      <XaiImage key={byKey.get(k)?.url||k} file={byKey.get(k)} chartKey={k} fallback={fallback}/>
+    </section>)}
+    <p style={{fontSize:12}}>Attention is estimated by the GPT-2 ensemble over recorded public inputs and outputs. Untraced mass is retained as unscored evidence. Routing comparison is not a causal or factual-quality test.</p>
   </section>;
 }
 
@@ -478,7 +483,7 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
   const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
   // Recheck saved URLs before loading a script-enabled, isolated document.
   const trustedFiles = bridgeArtifacts(reply);
-  const gallery = trustedFiles.filter(f=>xaiImageKey(f));
+  const gallery = trustedFiles.filter(f=>["01_decision_tree","08_question_route_attention","07_question_attribution"].includes(xaiImageKey(f)));
   const report = trustedFiles.find(f=>f.kind==="html"&&isExplanation(f));
   const inlineSchema = trace != null && Object.prototype.hasOwnProperty.call(trace,"path_attribution");
   const handoffs = Array.isArray(trace?.handoffs) ? trace.handoffs : [];
@@ -487,7 +492,7 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
   const status = !reply ? (busy && turn === turns.at(-1) ? "Waiting for the answer…" : "No reply was saved.")
     : reply.role === "error" ? "Request failed. Only completed steps may be available."
     : metrics.outcome === "local reply" ? "Answered locally. No agents were called."
-    : deferred ? "Execution recorded · Open the full report for the latest chart status."
+    : deferred ? "Execution recorded · Submit a new question using the updated backend for numerical charts."
     : scored ? "GPT-2 surrogate attention available"
     : trace?.status === "not requested" ? "Attention reporting was disabled."
     : trace || calls.length ? "Execution trace only" : "No trace was saved for this answer.";
@@ -505,26 +510,8 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
-      {gallery.length>0 ? <QuestionImageGallery key={turn.index} files={gallery} trace={trace}/> : <>
-        {reply && <RoutingAttentionChart data={trace?.routing_attribution} status={trace?.routing_status}/>}
-        {trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
-        {!trace?.path_attribution && reply?.role==="assistant" && (inlineSchema||!report) && <section style={xaiPanel}>
-          <h3>Original question attribution by attention pathway</h3>
-          <p>No attributable final-answer path was scored. Deterministic replies or unmatched handoffs may not have model attention.</p>
-        </section>}
-      </>}
-      {reply && <details style={{margin:"14px 0"}}><summary>Recorded execution evidence</summary><EvidenceGallery metrics={metrics}/></details>}
-      {reply && <ResearchExperiments trace={trace}/>}
-      {reply && <p style={{fontSize:12}}>Attention is a surrogate association measure. Read-only shadow and writer ablation experiments measure observed sensitivity under restricted conditions, not proof of optimality or factual accuracy.</p>}
-      {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
-      {report && !inlineSchema && <>
-        <h3>Legacy attention report</h3>
-        <p>Ask again using the updated backend to see the chart directly here.</p>
-        {(scored || deferred) && <p>When available, GPT-2 estimates relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
-        <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open attribution chart ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
-        <iframe title="Original question attention pathway chart" sandbox="allow-scripts" referrerPolicy="no-referrer"
-          src={report.url} style={{width:"100%",height:"65vh",border:0,borderRadius:8,background:"white"}}/>
-      </>}
+      {reply && <QuestionImageGallery key={turn.index} files={gallery} trace={trace} metrics={metrics} question={question}/>}
+
     </div>
   </section>;
 }
