@@ -229,8 +229,8 @@ const XAI_IMAGE_TITLES = {
   "01_decision_tree":"Decision tree — selected and non-selected options",
   "02_agent_input_components":"Agent input-to-output attention",
   "03_tool_execution_flow":"Tool execution flow",
-  "04_selected_vs_shadow":"Selected vs. non-selected route attention",
-  "05_ablation_sensitivity":"Surrogate phrase-deletion ablation",
+  "04_selected_vs_shadow":"Selected vs. executed shadow paths and routing attention",
+  "05_ablation_sensitivity":"Actual report-removal and surrogate phrase ablation",
   "06_output_lengths":"Agent output lengths",
   "07_question_attribution":"Original question attribution by attention pathway",
   "08_question_route_attention":"Original question phrases vs. routing options",
@@ -407,7 +407,7 @@ function QuestionImageGallery({files,trace}) {
   const available=order.filter(k=>byKey.has(k));
   return <section aria-label="Question-specific explainability visualization gallery">
     <h3>Multi-agent explainability visualizations</h3>
-    <p style={{fontSize:13}}>Observed execution and GPT-2 surrogate attention are separate evidence. Unselected options were not executed; phrase-deletion ablation rescored the surrogate only.</p>
+    <p style={{fontSize:13}}>Observed execution and GPT-2 surrogate attention are separate evidence. Completed read-only shadow runs and actual writer reruns are recorded independently. Other alternatives remain unexecuted.</p>
     {byKey.has("all_visualizations") && <div style={{display:"flex",gap:8,margin:"12px 0"}}>
       <button type="button" aria-pressed={!combined} onClick={()=>setCombined(false)}>Individual charts</button>
       <button type="button" aria-pressed={combined} onClick={()=>setCombined(true)}>All visualizations together</button>
@@ -423,6 +423,48 @@ function QuestionImageGallery({files,trace}) {
       {order.every(k=>byKey.has(k))&&<p>All eight individual visualizations were returned.</p>}
       <p>PNG links expire after one hour. Numerical chart data is retained with the original response.</p>
     </details>
+  </section>;
+}
+
+// Numerical research evidence persists with the question even after PNG links expire.
+function ResearchExperiments({trace}) {
+  const shadows=Array.isArray(trace?.shadow_executions)?trace.shadow_executions:[];
+  const ablations=Array.isArray(trace?.report_ablations)?trace.report_ablations:[];
+  const completed=shadows.filter(row=>row.status==="completed");
+  if(!trace?.research_status && !shadows.length && !ablations.length) return null;
+  const num=v=>isShare(v)?percent(v):"—";
+  const tableStyle={width:"100%",borderCollapse:"collapse",fontSize:12,textAlign:"left"};
+  const cell={padding:"7px 8px",borderBottom:"1px solid #8884",verticalAlign:"top"};
+  return <section style={xaiPanel} aria-label="Actual shadow experiments and ablation">
+    <h3 style={{marginTop:0}}>Path evaluation experiments</h3>
+    <p>Research status: {trace.research_status || "recorded"} · {completed.length} completed alternative workflows · {ablations.filter(a=>a.status==="completed").length} completed writer interventions</p>
+    {shadows.length>0 && <details open>
+      <summary>Selected vs. non-selected paths — actual run results</summary>
+      <p style={{fontSize:12}}>Alternative routes are forced through separate, restricted read-only workflows; they are not used in the published answer. Scores are not calibrated route probabilities or proof of accuracy.</p>
+      <div style={{overflowX:"auto"}}><table style={tableStyle}>
+        <thead><tr>{["Route","Execution","Model / tool calls","Review","Attention reaching question","Output change"].map(h=><th key={h} scope="col" style={cell}>{h}</th>)}</tr></thead>
+        <tbody>
+          <tr><th scope="row" style={cell}>{trace.executed_route || "Actual"} (selected)</th><td style={cell}>Published workflow</td><td style={cell}>See execution metrics</td><td style={cell}>See review above</td><td style={cell}>{num(trace.path_attribution?.coverage)}</td><td style={cell}>Baseline</td></tr>
+          {shadows.map((row,i)=><tr key={row.route||i}>
+            <th scope="row" style={cell}>{row.label||row.route}</th><td style={cell}>{row.status}</td><td style={cell}>{row.model_calls??"—"} / {row.tool_calls??"—"}</td>
+            <td style={cell}>{Array.isArray(row.validation)&&row.validation.length?row.validation.join(" → "):"—"}</td><td style={cell}>{num(row.question_coverage)}</td><td style={cell}>{num(row.output_change)}</td>
+          </tr>)}
+        </tbody>
+      </table></div>
+    </details>}
+    {completed.some(row=>row.path_attribution?.paths?.length) && <details>
+      <summary>Attention distribution for completed shadow workflows</summary>
+      {completed.filter(row=>row.path_attribution?.paths?.length).map(row=><div key={row.route}><h4>{row.label} — shadow, not published</h4><AttentionPathChart data={row.path_attribution}/></div>)}
+    </details>}
+    {ablations.length>0 && <details open>
+      <summary>Report-removal ablation — actual answer-writer reruns</summary>
+      <div style={{overflowX:"auto"}}><table style={tableStyle}>
+        <thead><tr>{["Removed input report","Execution","Original input attention","Output sequence change"].map(h=><th key={h} scope="col" style={cell}>{h}</th>)}</tr></thead>
+        <tbody>{ablations.map((row,i)=><tr key={i}><th scope="row" style={cell}>{String(row.removed||"").replaceAll("_"," ")}</th><td style={cell}>{row.status}</td><td style={cell}>{num(row.input_attention)}</td><td style={cell}>{num(row.output_change)}</td></tr>)}</tbody>
+      </table></div>
+      <p style={{fontSize:12}}>The actual writer is rerun with one report removed and other inputs unchanged. Output change measures token-sequence difference; it is not a correctness score or a full agent-removal experiment.</p>
+    </details>}
+    {!shadows.length&&!ablations.length&&<p>No comparable execution interventions were recorded for this question.</p>}
   </section>;
 }
 
@@ -472,7 +514,8 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
         </section>}
       </>}
       {reply && <details style={{margin:"14px 0"}}><summary>Recorded execution evidence</summary><EvidenceGallery metrics={metrics}/></details>}
-      {reply && <p style={{fontSize:12}}>No production shadow executions or causal agent-removal results are inferred from surrogate attention.</p>}
+      {reply && <ResearchExperiments trace={trace}/>}
+      {reply && <p style={{fontSize:12}}>Attention is a surrogate association measure. Read-only shadow and writer ablation experiments measure observed sensitivity under restricted conditions, not proof of optimality or factual accuracy.</p>}
       {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
       {report && !inlineSchema && <>
         <h3>Legacy attention report</h3>
