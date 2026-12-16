@@ -353,6 +353,19 @@ function RoutingAttentionChart({data,status}) {
         <div style={{height:"100%",width:(o.share/max*100)+"%",background:o.selected?"#2f9e44":"#7890b5"}}/>
       </div>
     </div>)}
+    {Array.isArray(data.question_phrases) && options.every(o=>Array.isArray(o.phrases)&&o.phrases.length===data.question_phrases.length&&o.phrases.every(isShare)) && <details style={{margin:"12px 0"}}>
+      <summary>Compare routing attention for each original question phrase</summary>
+      <div style={{overflowX:"auto",marginTop:8}}>
+        <table style={{borderCollapse:"collapse",fontSize:12,width:"100%"}}>
+          <thead><tr><th scope="col" style={{padding:6,textAlign:"left"}}>Question phrase</th>{ordered.map(o=><th scope="col" key={o.id} style={{padding:6,minWidth:76,color:o.selected?"#2f9e44":"inherit"}}>{o.label}{o.selected?" (selected)":""}</th>)}</tr></thead>
+          <tbody>{data.question_phrases.map((phrase,i)=><tr key={i}>
+            <th scope="row" style={{textAlign:"left",padding:6}}>{phrase}</th>
+            {ordered.map(o=><td key={o.id} style={{textAlign:"center",padding:6,border:"1px solid #8883",background:"rgba(45,133,210,"+Math.min(.65,o.phrases[i]*1.4)+")"}}>{percent(o.phrases[i])}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <small>Each phrase distributes 100% of its tracked surrogate attention across the candidate descriptions. It does not measure the actual router's internal reasoning.</small>
+    </details>}
     <small>{data.note || "Comparative surrogate scores; not selection probabilities or shadow executions."}</small>
   </section>;
 }
@@ -367,6 +380,7 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
   const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
   // Recheck saved URLs before loading a script-enabled, isolated document.
   const report = bridgeArtifacts(reply).find(isExplanation);
+  const inlineSchema = trace != null && Object.prototype.hasOwnProperty.call(trace,"path_attribution");
   const handoffs = Array.isArray(trace?.handoffs) ? trace.handoffs : [];
   const deferred = trace?.status === "execution trace only: Preparing attention charts";
   const scored = trace?.status === "surrogate attention scored";
@@ -395,10 +409,15 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
       {reply && <EvidenceGallery metrics={metrics}/>}
       {reply && <p style={{fontSize:12}}>No causal shadow-path or ablation results were recorded for this answer. Non-selected route scores are descriptive comparisons only.</p>}
-      {!trace?.path_attribution && !report && reply?.role === "assistant" && <p>No numerical chart is available for this answer. Deterministic replies and unscored model outputs do not have fabricated attention values.</p>}
-      {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
-      {report && !trace?.path_attribution && <>
+      {!trace?.path_attribution && reply?.role === "assistant" && (inlineSchema || !report) && <section style={xaiPanel}>
         <h3>Original question attribution by attention pathway</h3>
+        <p>No attributable model-generated final path was scored for this answer.</p>
+        <small>{inlineSchema?"Deterministic replies, unmatched handoffs or unavailable surrogate models can prevent final-answer attribution. Route comparison, when available, is separate.":"This answer predates the inline numerical chart. Ask the question again using the updated backend."}</small>
+      </section>}
+      {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
+      {report && !inlineSchema && <>
+        <h3>Legacy attention report</h3>
+        <p>Ask again using the updated backend to see the chart directly here.</p>
         {(scored || deferred) && <p>When available, GPT-2 estimates relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
         <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open attribution chart ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
         <iframe title="Original question attention pathway chart" sandbox="allow-scripts" referrerPolicy="no-referrer"
