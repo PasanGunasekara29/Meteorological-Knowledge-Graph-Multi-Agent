@@ -225,8 +225,24 @@ function ChatMetricsView({messages}) {
 
 // The bridge assigns a random filename to each explanation. Keep ordinary
 // plots and exports in Chat even when they also contain HTML.
+const XAI_IMAGE_TITLES = {
+  "01_decision_tree":"Decision tree — selected and non-selected options",
+  "02_agent_input_components":"Agent input-to-output attention",
+  "03_tool_execution_flow":"Tool execution flow",
+  "04_selected_vs_shadow":"Selected vs. non-selected route attention",
+  "05_ablation_sensitivity":"Surrogate phrase-deletion ablation",
+  "06_output_lengths":"Agent output lengths",
+  "07_question_attribution":"Original question attribution by attention pathway",
+  "08_question_route_attention":"Original question phrases vs. routing options",
+  "all_visualizations":"All visualizations together"
+};
+function xaiImageKey(file) {
+  if(file?.kind!=="png")return null;
+  const m=/^xai_[a-f0-9]{32}_([a-z0-9_]+)\.png$/.exec(file.name);
+  return m && Object.hasOwn(XAI_IMAGE_TITLES,m[1]) ? m[1] : null;
+}
 function isExplanation(file) {
-  return file?.kind === "html" && /^attention_(?:path_)?[a-f0-9]{32}\.html$/.test(file.name);
+  return Boolean(xaiImageKey(file)) || (file?.kind==="html" && /^attention_(?:path_)?[a-f0-9]{32}\.html$/.test(file.name));
 }
 
 // Pair turns by position, never by text. Two identical questions may have
@@ -370,6 +386,46 @@ function RoutingAttentionChart({data,status}) {
   </section>;
 }
 
+// Render question-scoped PNGs registered by the trusted bridge. The two
+// numerical charts have a native fallback when temporary files expire.
+function XaiImage({file,chartKey,trace}) {
+  const [failed,setFailed]=useState(false);
+  return <figure style={{margin:0,padding:10,border:"1px solid #8884",borderRadius:10,minWidth:0,gridColumn:["01_decision_tree","07_question_attribution","all_visualizations"].includes(chartKey)?"1 / -1":undefined}}>
+    <figcaption style={{fontWeight:600,marginBottom:8}}>{XAI_IMAGE_TITLES[chartKey]}</figcaption>
+    {!failed ? <img src={file.url} alt={XAI_IMAGE_TITLES[chartKey]} loading="lazy" referrerPolicy="no-referrer"
+       onError={()=>setFailed(true)} style={{display:"block",width:"100%",height:"auto",borderRadius:5,background:"white"}}/>
+       : chartKey==="07_question_attribution"&&trace?.path_attribution ? <AttentionPathChart data={trace.path_attribution}/>
+       : chartKey==="04_selected_vs_shadow"&&trace?.routing_attribution ? <RoutingAttentionChart data={trace.routing_attribution} status={trace.routing_status}/>
+       : <p>Image could not be loaded. The temporary link may have expired. Submit the question again to regenerate it.</p>}
+    {!failed && <p style={{fontSize:12,marginBottom:0}}><a href={file.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full-size PNG ↗</a></p>}
+  </figure>;
+}
+function QuestionImageGallery({files,trace}) {
+  const [combined,setCombined]=useState(false);
+  const byKey=new Map(files.map(f=>[xaiImageKey(f),f]));
+  const order=["01_decision_tree","07_question_attribution","02_agent_input_components","03_tool_execution_flow","04_selected_vs_shadow","08_question_route_attention","05_ablation_sensitivity","06_output_lengths"];
+  const available=order.filter(k=>byKey.has(k));
+  return <section aria-label="Question-specific explainability visualization gallery">
+    <h3>Multi-agent explainability visualizations</h3>
+    <p style={{fontSize:13}}>Observed execution and GPT-2 surrogate attention are separate evidence. Unselected options were not executed; phrase-deletion ablation rescored the surrogate only.</p>
+    {byKey.has("all_visualizations") && <div style={{display:"flex",gap:8,margin:"12px 0"}}>
+      <button type="button" aria-pressed={!combined} onClick={()=>setCombined(false)}>Individual charts</button>
+      <button type="button" aria-pressed={combined} onClick={()=>setCombined(true)}>All visualizations together</button>
+    </div>}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,320px),1fr))",gap:12}}>
+      {(combined?["all_visualizations"]:available).map(k=><XaiImage key={byKey.get(k).url} file={byKey.get(k)} chartKey={k} trace={trace}/>)}
+    </div>
+    {!byKey.has("07_question_attribution") && trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
+    {!byKey.has("04_selected_vs_shadow") && trace?.routing_attribution && <RoutingAttentionChart data={trace.routing_attribution} status={trace.routing_status}/>}
+    <details style={{margin:"12px 0"}}>
+      <summary>Visualization availability</summary>
+      <ul>{order.filter(k=>!byKey.has(k)).map(k=><li key={k}>{XAI_IMAGE_TITLES[k]}: {trace?.gallery_status?.[k]||"not returned"}</li>)}</ul>
+      {order.every(k=>byKey.has(k))&&<p>All eight individual visualizations were returned.</p>}
+      <p>PNG links expire after one hour. Numerical chart data is retained with the original response.</p>
+    </details>
+  </section>;
+}
+
 function ExplanationView({messages, selectedIndex, select, busy}) {
   const turns = questionTurns(messages);
   const turn = turns.find(t => t.index === selectedIndex) || turns[turns.length - 1];
@@ -379,7 +435,9 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
   const trace = metrics.explainability;
   const calls = Array.isArray(metrics.calls) ? metrics.calls : [];
   // Recheck saved URLs before loading a script-enabled, isolated document.
-  const report = bridgeArtifacts(reply).find(isExplanation);
+  const trustedFiles = bridgeArtifacts(reply);
+  const gallery = trustedFiles.filter(f=>xaiImageKey(f));
+  const report = trustedFiles.find(f=>f.kind==="html"&&isExplanation(f));
   const inlineSchema = trace != null && Object.prototype.hasOwnProperty.call(trace,"path_attribution");
   const handoffs = Array.isArray(trace?.handoffs) ? trace.handoffs : [];
   const deferred = trace?.status === "execution trace only: Preparing attention charts";
@@ -405,15 +463,16 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
-      {reply && <RoutingAttentionChart data={trace?.routing_attribution} status={trace?.routing_status}/>}
-      {trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
-      {reply && <EvidenceGallery metrics={metrics}/>}
-      {reply && <p style={{fontSize:12}}>No causal shadow-path or ablation results were recorded for this answer. Non-selected route scores are descriptive comparisons only.</p>}
-      {!trace?.path_attribution && reply?.role === "assistant" && (inlineSchema || !report) && <section style={xaiPanel}>
-        <h3>Original question attribution by attention pathway</h3>
-        <p>No attributable model-generated final path was scored for this answer.</p>
-        <small>{inlineSchema?"Deterministic replies, unmatched handoffs or unavailable surrogate models can prevent final-answer attribution. Route comparison, when available, is separate.":"This answer predates the inline numerical chart. Ask the question again using the updated backend."}</small>
-      </section>}
+      {gallery.length>0 ? <QuestionImageGallery key={turn.index} files={gallery} trace={trace}/> : <>
+        {reply && <RoutingAttentionChart data={trace?.routing_attribution} status={trace?.routing_status}/>}
+        {trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
+        {!trace?.path_attribution && reply?.role==="assistant" && (inlineSchema||!report) && <section style={xaiPanel}>
+          <h3>Original question attribution by attention pathway</h3>
+          <p>No attributable final-answer path was scored. Deterministic replies or unmatched handoffs may not have model attention.</p>
+        </section>}
+      </>}
+      {reply && <details style={{margin:"14px 0"}}><summary>Recorded execution evidence</summary><EvidenceGallery metrics={metrics}/></details>}
+      {reply && <p style={{fontSize:12}}>No production shadow executions or causal agent-removal results are inferred from surrogate attention.</p>}
       {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
       {report && !inlineSchema && <>
         <h3>Legacy attention report</h3>
