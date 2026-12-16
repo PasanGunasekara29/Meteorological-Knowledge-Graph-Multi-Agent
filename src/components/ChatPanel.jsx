@@ -226,7 +226,7 @@ function ChatMetricsView({messages}) {
 // The bridge assigns a random filename to each explanation. Keep ordinary
 // plots and exports in Chat even when they also contain HTML.
 function isExplanation(file) {
-  return file?.kind === "html" && /^attention_[a-f0-9]{32}\.html$/.test(file.name);
+  return file?.kind === "html" && /^attention_(?:path_)?[a-f0-9]{32}\.html$/.test(file.name);
 }
 
 // Pair turns by position, never by text. Two identical questions may have
@@ -277,24 +277,12 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
-      {handoffs.length > 0 && <details open>
-        <summary>Observed handoffs ({handoffs.length})</summary>
-        <ol style={{paddingLeft:24}}>{handoffs.map((edge,i) =>
-          <li key={i} style={{margin:"8px 0",padding:"6px 10px",borderLeft:"3px solid #369adb"}}>
-            {edge.source} <small>({edge.from})</small> → <strong>{edge.target}</strong> <small>({edge.to})</small>
-          </li>)}</ol>
-      </details>}
-      {calls.length > 0 && <details open={!report || !handoffs.length}><summary>Execution timeline ({calls.length})</summary>
-        <ol style={{paddingLeft:26}}>{calls.map((call,i) => <li key={i} style={{borderLeft:"3px solid "+(call.status==="failed"?"#e47767":"#369adb"),padding:"6px 10px",marginBottom:6}}>
-          <strong>{call.agent}</strong> · {call.kind}
-          <div>{call.status} {Number.isFinite(call.duration_ms) && " · "+call.duration_ms+" ms"}</div>
-        </li>)}</ol>
-      </details>}
+      {!report && reply?.role === "assistant" && <p>No numerical chart is available for this answer. Deterministic replies and unscored model outputs do not have fabricated attention values.</p>}
       {report && <>
-        <h3>Observed handoffs {scored && "and attention estimates"}</h3>
+        <h3>Original question attribution by attention pathway</h3>
         {(scored || deferred) && <p>When available, GPT-2 estimates relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
-        <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open full report ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
-        <iframe title="Question explainability report" sandbox="allow-scripts" referrerPolicy="no-referrer"
+        <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open attribution chart ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
+        <iframe title="Original question attention pathway chart" sandbox="allow-scripts" referrerPolicy="no-referrer"
           src={report.url} style={{width:"100%",height:"65vh",border:0,borderRadius:8,background:"white"}}/>
       </>}
     </div>
