@@ -282,17 +282,79 @@ function EvidenceGallery({metrics}) {
       </div>)}</> : <p>No provider-reported token usage.</p>}
       <small>Token volume is not attribution.</small>
     </section>
-    <section style={panel}>
-      <h3>5. Selected vs. alternative path</h3>
-      <p>No verified shadow-path comparison is available in the current response schema.</p>
-      <small>Requires separately executed alternatives and comparable outcome scores.</small>
-    </section>
-    <section style={panel}>
-      <h3>6. Ablation sensitivity</h3>
-      <p>No verified ablation comparison is available in the current response schema.</p>
-      <small>Requires controlled reruns with inputs or agents removed. Attention alone is not causal validation.</small>
-    </section>
+
   </div>;
+}
+
+// Numeric values arrive with the original response, so old chat turns retain
+// their own chart even after temporary HTML artifact links expire.
+const XAI_PALETTE = ["#7048e8","#e8590c","#1c7ed6","#2f9e44","#b7499f","#d7a321","#087f8c","#777777"];
+const isShare = v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1.000001;
+const percent = v => (v * 100).toFixed(1) + "%";
+const xaiPanel = {border:"1px solid #8885",borderRadius:10,padding:16,margin:"16px 0",minWidth:0};
+function AttentionPathChart({data}) {
+  if (!Array.isArray(data?.question_phrases) || !data.question_phrases.length ||
+      !Array.isArray(data.paths) || !data.paths.length ||
+      !data.paths.every(p=>typeof p.label==="string" && Array.isArray(p.values) &&
+        p.values.length===data.question_phrases.length && p.values.every(isShare))) return null;
+  const phrases=data.question_phrases;
+  const totals=phrases.map((_,i)=>data.paths.reduce((n,p)=>n+p.values[i],0));
+  const coverage=totals.reduce((n,v)=>n+v,0);
+  if (!Number.isFinite(coverage) || coverage>1.00001) return <p>Invalid attribution data; chart not drawn.</p>;
+  const maximum=Math.min(100,Math.max(5,Math.ceil(Math.max(...totals)*100*1.18/5)*5));
+  return <section style={xaiPanel} aria-label="Original question attribution by attention pathway">
+    <h3 style={{marginTop:0}}>Original question attribution by attention pathway</h3>
+    <p>Share of final traced attention reaching each original question phrase.</p>
+    <div style={{display:"grid",gridTemplateColumns:"minmax(80px, 30%) minmax(90px, 1fr) 52px",gap:"9px 8px",alignItems:"center",fontSize:12}}>
+      {phrases.map((phrase,i)=><React.Fragment key={i}>
+        <span style={{textAlign:"right",overflowWrap:"anywhere"}}>{phrase}</span>
+        <div role="img" aria-label={String(phrase)+": "+data.paths.map(p=>p.label+" "+percent(p.values[i])).join("; ")}
+          style={{display:"flex",height:27,borderRadius:3,overflow:"hidden",background:"#8881"}}>
+          {data.paths.map((p,j)=><span key={j} title={p.label+" · "+percent(p.values[i])}
+            style={{width:(p.values[i]*100/maximum*100)+"%",background:XAI_PALETTE[j%XAI_PALETTE.length],flexShrink:0}}/>)}
+        </div>
+        <strong style={{fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap"}}>{percent(totals[i])}</strong>
+      </React.Fragment>)}
+      <span/>
+      <div style={{display:"flex",justifyContent:"space-between",borderTop:"1px solid #888",paddingTop:5}}>
+        {[0,.25,.5,.75,1].map(t=><span key={t}>{(maximum*t).toFixed(1).replace(/\.0$/,"")}</span>)}
+      </div><span/>
+    </div>
+    <p style={{textAlign:"center",fontSize:12}}>Share of final traced attention (%)</p>
+    <div style={{display:"flex",flexWrap:"wrap",gap:"8px 16px",fontSize:12}}>
+      {data.paths.map((p,i)=><span key={i} style={{display:"inline-flex",alignItems:"center",gap:6}}>
+        <span style={{background:XAI_PALETTE[i%XAI_PALETTE.length],width:15,height:10,flexShrink:0}}/>{p.label}
+      </span>)}
+    </div>
+    <p><strong>Reached question: {percent(coverage)}</strong> · Other or unscored endpoints: {percent(Math.max(0,1-coverage))}</p>
+    <small>{data.note || "Surrogate attention; not production model attention or causal attribution."}</small>
+  </section>;
+}
+function RoutingAttentionChart({data,status}) {
+  const options=Array.isArray(data?.options)?data.options:[];
+  if (!options.length || !options.every(o=>typeof o.label==="string"&&isShare(o.share)) ||
+      Math.abs(options.reduce((n,o)=>n+o.share,0)-1)>0.00001) return <section style={xaiPanel}>
+    <h3>Selected vs. non-selected routing options</h3><p>No numerical route comparison available for this question.</p>
+    {status && <small>{status}</small>}
+  </section>;
+  const ordered=[...options].sort((a,b)=>Number(b.selected)-Number(a.selected)||b.share-a.share);
+  const max=Math.min(1,Math.max(.05,Math.ceil(Math.max(...options.map(o=>o.share))*20)/20));
+  return <section style={xaiPanel} aria-label="Selected and non-selected routing option attention">
+    <h3 style={{marginTop:0}}>Selected vs. non-selected routing options</h3>
+    <p>Question-conditioned surrogate attention · {data.scope}. The actual executed route is marked independently of its score.</p>
+    {data.model_route && <p>Model decision: <strong>{data.model_route}</strong> · Executed: <strong>{data.executed_route}</strong></p>}
+    {!data.model_route && <p>Executed route: <strong>{data.executed_route}</strong> · No model route choice was captured.</p>}
+    {ordered.map(o=><div key={o.id} style={{marginBottom:12}}>
+      <div style={{display:"flex",justifyContent:"space-between",gap:8,fontSize:12}}>
+        <span>{o.label} <strong style={{color:o.selected?"#2f9e44":"inherit"}}>{o.selected?" · SELECTED":" · Not selected"}</strong>{o.model_selected&&!o.selected?" · Model proposed":""}</span>
+        <strong>{percent(o.share)}</strong>
+      </div>
+      <div role="img" aria-label={o.label+" "+percent(o.share)} style={{height:14,background:"#8882",borderRadius:3,overflow:"hidden",marginTop:4}}>
+        <div style={{height:"100%",width:(o.share/max*100)+"%",background:o.selected?"#2f9e44":"#7890b5"}}/>
+      </div>
+    </div>)}
+    <small>{data.note || "Comparative surrogate scores; not selection probabilities or shadow executions."}</small>
+  </section>;
 }
 
 function ExplanationView({messages, selectedIndex, select, busy}) {
@@ -329,9 +391,13 @@ function ExplanationView({messages, selectedIndex, select, busy}) {
       {metrics.route && <p>Route · {METRIC_ROUTE_LABELS[metrics.route] || String(metrics.route).replaceAll("_"," ")}</p>}
       {metrics.validation?.length > 0 && <p>Review · {metrics.validation.join(" → ")}</p>}
       {Number.isInteger(trace?.observed_nodes) && <p>{trace.observed_nodes} observed nodes · {calls.length} calls</p>}
+      {reply && <RoutingAttentionChart data={trace?.routing_attribution} status={trace?.routing_status}/>}
+      {trace?.path_attribution && <AttentionPathChart data={trace.path_attribution}/>}
       {reply && <EvidenceGallery metrics={metrics}/>}
-      {!report && reply?.role === "assistant" && <p>No numerical chart is available for this answer. Deterministic replies and unscored model outputs do not have fabricated attention values.</p>}
-      {report && <>
+      {reply && <p style={{fontSize:12}}>No causal shadow-path or ablation results were recorded for this answer. Non-selected route scores are descriptive comparisons only.</p>}
+      {!trace?.path_attribution && !report && reply?.role === "assistant" && <p>No numerical chart is available for this answer. Deterministic replies and unscored model outputs do not have fabricated attention values.</p>}
+      {report && trace?.path_attribution && <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open optional HTML report ↗</a></p>}
+      {report && !trace?.path_attribution && <>
         <h3>Original question attribution by attention pathway</h3>
         {(scored || deferred) && <p>When available, GPT-2 estimates relationships between public messages. These scores do not show the answering model’s internal attention.</p>}
         <p><a href={report.url} target="_blank" rel="noopener noreferrer" style={{color:"inherit"}}>Open attribution chart ↗</a> · Links last up to one hour. Ask again for a new report if the link expires.</p>
